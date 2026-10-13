@@ -6,78 +6,33 @@ import SignoffToolSupport
 package struct FoundationOpenVAFProcessRunner: OpenVAFProcessRunning {
     package init() {}
 
-    package func run(
-        _ command: OpenVAFProcessCommand
-    ) async throws -> OpenVAFProcessResult {
+    package func run(_ command: OpenVAFProcessCommand) async throws -> OpenVAFProcessResult {
         let process = Process()
         process.executableURL = command.executableURL
         process.arguments = command.arguments
         process.environment = command.environment
         process.currentDirectoryURL = command.workingDirectory
-
         let startedAt = Date()
+        let runner: any TimedProcessRunning = TimedProcessRunner(
+            timeoutSeconds: command.timeout.secondsValue,
+            terminationGraceSeconds: command.terminationGrace.secondsValue,
+            pipeDrainGraceSeconds: command.postExitOutputDrainGrace.secondsValue,
+            maximumOutputByteCount: command.maximumOutputByteCount,
+            cleanupTimeoutSeconds: command.cleanupTimeout.secondsValue
+        )
         do {
-            let result = try await TimedProcessRunner(
-                timeoutSeconds: command.timeout.secondsValue,
-                terminationGraceSeconds: command.terminationGrace.secondsValue,
-                pipeDrainGraceSeconds: command.postExitOutputDrainGrace.secondsValue
-            ).run(process: process)
-            return OpenVAFProcessResult(
-                exitCode: result.exitCode,
-                standardOutput: result.standardOutput,
-                standardError: result.standardError,
-                startedAt: startedAt,
-                finishedAt: Date()
-            )
+            let result = try await runner.run(process: process, control: nil)
+            return OpenVAFProcessResult(exitCode: result.exitCode,
+                standardOutputData: result.standardOutputData, standardErrorData: result.standardErrorData,
+                startedAt: startedAt, finishedAt: Date())
         } catch let error as TimedProcessError {
-            let finishedAt = Date()
             switch error {
-            case .launchFailed(let executablePath, let message):
-                throw OpenVAFProcessError.launchFailed(
-                    executablePath: executablePath,
-                    message: message
-                )
+            case .launchFailed(let path, let message):
+                throw OpenVAFProcessError.launchFailed(executablePath: path, message: message)
             case .invalidConfiguration(let message):
-                throw OpenVAFProcessError.launchFailed(
-                    executablePath: command.executableURL.path,
-                    message: message
-                )
-            case .timedOut(
-                let executablePath,
-                _,
-                let standardOutput,
-                let standardError
-            ):
-                throw OpenVAFProcessError.timedOut(
-                    executablePath: executablePath,
-                    timeout: command.timeout,
-                    standardOutput: standardOutput,
-                    standardError: standardError,
-                    startedAt: startedAt,
-                    finishedAt: finishedAt
-                )
-            case .cancelled(
-                let executablePath,
-                let standardOutput,
-                let standardError
-            ):
-                throw OpenVAFProcessError.cancelled(
-                    executablePath: executablePath,
-                    standardOutput: standardOutput,
-                    standardError: standardError,
-                    startedAt: startedAt,
-                    finishedAt: finishedAt
-                )
-            case .cancellationCheckFailed(
-                let executablePath,
-                let message,
-                _,
-                _
-            ):
-                throw OpenVAFProcessError.launchFailed(
-                    executablePath: executablePath,
-                    message: message
-                )
+                throw OpenVAFProcessError.launchFailed(executablePath: command.executableURL.path, message: message)
+            case .executionFailed(let failure):
+                throw OpenVAFProcessError.executionFailed(failure, startedAt: startedAt, finishedAt: Date())
             }
         }
     }
@@ -86,8 +41,7 @@ package struct FoundationOpenVAFProcessRunner: OpenVAFProcessRunning {
 private extension Duration {
     var secondsValue: Double {
         let components = self.components
-        return Double(components.seconds)
-            + Double(components.attoseconds) / 1_000_000_000_000_000_000
+        return Double(components.seconds) + Double(components.attoseconds) / 1_000_000_000_000_000_000
     }
 }
 

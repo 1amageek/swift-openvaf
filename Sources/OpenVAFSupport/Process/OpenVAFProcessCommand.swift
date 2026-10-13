@@ -9,9 +9,13 @@ package struct OpenVAFProcessCommand: Sendable, Equatable {
     package let workingDirectory: URL
     package let timeout: Duration
     package let terminationGrace: Duration
+    package let maximumOutputByteCount: UInt64
+    package let cleanupTimeout: Duration
     package let postExitOutputDrainGrace: Duration
 
     package init(
+        maximumOutputByteCount: UInt64,
+        cleanupTimeout: Duration,
         executableURL: URL,
         arguments: [String],
         environment: [String: String]?,
@@ -24,6 +28,8 @@ package struct OpenVAFProcessCommand: Sendable, Equatable {
         self.arguments = arguments
         self.environment = environment
         self.workingDirectory = workingDirectory
+        self.maximumOutputByteCount = maximumOutputByteCount
+        self.cleanupTimeout = cleanupTimeout
         self.timeout = timeout
         self.terminationGrace = terminationGrace
         self.postExitOutputDrainGrace = postExitOutputDrainGrace

@@ -9,7 +9,7 @@ struct FoundationOpenVAFProcessRunnerTests {
     @Test("Run captures successful stdout and stderr")
     func runCapturesSuccessfulStdoutAndStderr() async throws {
         let runner = FoundationOpenVAFProcessRunner()
-        let command = OpenVAFProcessCommand(
+        let command = OpenVAFProcessCommand(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2),
             executableURL: URL(fileURLWithPath: "/bin/sh"),
             arguments: ["-c", "printf 'out'; printf 'err' >&2"],
             environment: nil,
@@ -28,7 +28,7 @@ struct FoundationOpenVAFProcessRunnerTests {
     @Test("Run provides EOF on standard input")
     func runProvidesEOFOnStandardInput() async throws {
         let runner = FoundationOpenVAFProcessRunner()
-        let command = OpenVAFProcessCommand(
+        let command = OpenVAFProcessCommand(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2),
             executableURL: URL(fileURLWithPath: "/bin/sh"),
             arguments: ["-c", "if IFS= read -r line; then printf 'input:%s' \"$line\"; else printf eof; fi"],
             environment: nil,
@@ -47,7 +47,7 @@ struct FoundationOpenVAFProcessRunnerTests {
     @Test("Run preserves invalid UTF-8 output with replacement characters")
     func runPreservesInvalidUTF8OutputWithReplacementCharacters() async throws {
         let runner = FoundationOpenVAFProcessRunner()
-        let command = OpenVAFProcessCommand(
+        let command = OpenVAFProcessCommand(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2),
             executableURL: URL(fileURLWithPath: "/bin/sh"),
             arguments: ["-c", "printf 'prefix\\377suffix'"],
             environment: nil,
@@ -66,7 +66,7 @@ struct FoundationOpenVAFProcessRunnerTests {
     @Test("Run drains large stdout and stderr")
     func runDrainsLargeStdoutAndStderr() async throws {
         let runner = FoundationOpenVAFProcessRunner()
-        let command = OpenVAFProcessCommand(
+        let command = OpenVAFProcessCommand(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2),
             executableURL: URL(fileURLWithPath: "/usr/bin/perl"),
             arguments: ["-e", "print \"o\" x 131072; print STDERR \"e\" x 131072;"],
             environment: nil,
@@ -87,7 +87,7 @@ struct FoundationOpenVAFProcessRunnerTests {
         let runner = FoundationOpenVAFProcessRunner()
         let clock = ContinuousClock()
         let startedAt = clock.now
-        let command = OpenVAFProcessCommand(
+        let command = OpenVAFProcessCommand(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2),
             executableURL: URL(fileURLWithPath: "/bin/sh"),
             arguments: ["-c", "(sleep 2) & printf done"],
             environment: nil,
@@ -109,7 +109,7 @@ struct FoundationOpenVAFProcessRunnerTests {
         let runner = FoundationOpenVAFProcessRunner()
         let clock = ContinuousClock()
         let startedAt = clock.now
-        let command = OpenVAFProcessCommand(
+        let command = OpenVAFProcessCommand(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2),
             executableURL: URL(fileURLWithPath: "/bin/sh"),
             arguments: ["-c", "(sleep 0.01; while :; do printf x; sleep 0.01; done) & printf done"],
             environment: nil,
@@ -129,7 +129,7 @@ struct FoundationOpenVAFProcessRunnerTests {
     @Test("Run honors custom post-exit output drain grace")
     func runHonorsCustomPostExitOutputDrainGrace() async throws {
         let runner = FoundationOpenVAFProcessRunner()
-        let command = OpenVAFProcessCommand(
+        let command = OpenVAFProcessCommand(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2),
             executableURL: URL(fileURLWithPath: "/bin/sh"),
             arguments: ["-c", "(sleep 0.15; printf delayed) & printf done"],
             environment: nil,
@@ -148,25 +148,30 @@ struct FoundationOpenVAFProcessRunnerTests {
     @Test("Run does not time out after the direct process already exited")
     func runDoesNotTimeOutAfterTheDirectProcessAlreadyExited() async throws {
         let runner = FoundationOpenVAFProcessRunner()
-        let command = OpenVAFProcessCommand(
+        let clock = ContinuousClock()
+        let startedAt = clock.now
+        let command = OpenVAFProcessCommand(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2),
             executableURL: URL(fileURLWithPath: "/bin/sh"),
-            arguments: ["-c", "(sleep 1) & printf done"],
+            arguments: ["-c", "(sleep 5) & printf done"],
             environment: nil,
             workingDirectory: URL(fileURLWithPath: FileManager.default.currentDirectoryPath),
-            timeout: .milliseconds(50),
-            terminationGrace: .milliseconds(10)
+            timeout: .seconds(2),
+            terminationGrace: .milliseconds(10),
+            postExitOutputDrainGrace: .seconds(3)
         )
 
         let result = try await runner.run(command)
 
         #expect(result.exitCode == 0)
         #expect(result.standardOutput == "done")
+        // The inherited pipe remains open beyond the execution deadline after leader exit.
+        #expect(startedAt.duration(to: clock.now) >= .seconds(3))
     }
 
     @Test("Run maps launch failures")
     func runMapsLaunchFailures() async throws {
         let runner = FoundationOpenVAFProcessRunner()
-        let command = OpenVAFProcessCommand(
+        let command = OpenVAFProcessCommand(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2),
             executableURL: URL(fileURLWithPath: "/definitely/missing/openvaf"),
             arguments: [],
             environment: nil,
@@ -182,7 +187,7 @@ struct FoundationOpenVAFProcessRunnerTests {
             switch error {
             case .launchFailed(let executablePath, _):
                 #expect(executablePath == "/definitely/missing/openvaf")
-            case .timedOut, .cancelled:
+            case .timedOut, .cancelled, .executionFailed:
                 Issue.record("Expected launch failure, got \(error)")
             }
         } catch {
@@ -193,7 +198,7 @@ struct FoundationOpenVAFProcessRunnerTests {
     @Test("Run reports timeout")
     func runReportsTimeout() async throws {
         let runner = FoundationOpenVAFProcessRunner()
-        let command = OpenVAFProcessCommand(
+        let command = OpenVAFProcessCommand(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2),
             executableURL: URL(fileURLWithPath: "/bin/sh"),
             arguments: ["-c", "trap '' TERM; echo started; sleep 5"],
             environment: nil,
@@ -207,12 +212,17 @@ struct FoundationOpenVAFProcessRunnerTests {
             Issue.record("Expected process timeout")
         } catch let error as OpenVAFProcessError {
             switch error {
-            case .timedOut(let executablePath, let timeout, let standardOutput, _, let startedAt, let finishedAt):
+            case .executionFailed(let failure, let startedAt, let finishedAt):
+                let executablePath = failure.executablePath
+                let standardOutput = failure.standardOutput
+                #expect(failure.cause == .timedOut(timeoutSeconds: 0.05))
+                #expect(failure.cleanupHandle == nil)
+                let timeout = command.timeout
                 #expect(executablePath == "/bin/sh")
                 #expect(timeout == .milliseconds(50))
                 #expect(standardOutput.contains("started"))
                 #expect(finishedAt >= startedAt)
-            case .launchFailed, .cancelled:
+            case .launchFailed, .cancelled, .timedOut:
                 Issue.record("Expected timeout, got \(error)")
             }
         } catch {
@@ -233,7 +243,7 @@ struct FoundationOpenVAFProcessRunnerTests {
         close $ready_fh;
         while (1) { select(undef, undef, undef, 0.01); }
         """#
-        let command = OpenVAFProcessCommand(
+        let command = OpenVAFProcessCommand(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2),
             executableURL: URL(fileURLWithPath: "/usr/bin/perl"),
             arguments: ["-e", script, readyURL.path],
             environment: nil,
@@ -254,10 +264,13 @@ struct FoundationOpenVAFProcessRunnerTests {
             Issue.record("Expected process cancellation")
         } catch let error as OpenVAFProcessError {
             switch error {
-            case .cancelled(let executablePath, _, _, let startedAt, let finishedAt):
+            case .executionFailed(let failure, let startedAt, let finishedAt):
+                let executablePath = failure.executablePath
+                #expect(failure.cause == .cancelled)
+                #expect(failure.cleanupHandle == nil)
                 #expect(executablePath == "/usr/bin/perl")
                 #expect(finishedAt >= startedAt)
-            case .launchFailed, .timedOut:
+            case .launchFailed, .timedOut, .cancelled:
                 Issue.record("Expected cancellation, got \(error)")
             }
         } catch {
@@ -288,13 +301,13 @@ struct FoundationOpenVAFProcessRunnerTests {
         close $ready_fh;
         while (1) { select(undef, undef, undef, 0.01); }
         """#
-        let command = OpenVAFProcessCommand(
+        let command = OpenVAFProcessCommand(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2),
             executableURL: URL(fileURLWithPath: "/usr/bin/perl"),
             arguments: ["-e", script, readyURL.path, cancelledURL.path],
             environment: nil,
             workingDirectory: URL(fileURLWithPath: FileManager.default.currentDirectoryPath),
             timeout: .seconds(30),
-            terminationGrace: .milliseconds(10)
+            terminationGrace: .seconds(2)
         )
 
         let task = Task {
@@ -309,12 +322,15 @@ struct FoundationOpenVAFProcessRunnerTests {
             Issue.record("Expected process cancellation")
         } catch let error as OpenVAFProcessError {
             switch error {
-            case .cancelled(let executablePath, _, _, let startedAt, let finishedAt):
+            case .executionFailed(let failure, let startedAt, let finishedAt):
+                let executablePath = failure.executablePath
+                #expect(failure.cause == .cancelled)
+                #expect(failure.cleanupHandle == nil)
                 #expect(executablePath == "/usr/bin/perl")
                 let marker = try String(contentsOf: cancelledURL, encoding: .utf8)
                 #expect(marker == "cancelled")
                 #expect(finishedAt >= startedAt)
-            case .launchFailed, .timedOut:
+            case .launchFailed, .timedOut, .cancelled:
                 Issue.record("Expected cancellation, got \(error)")
             }
         } catch {
@@ -329,10 +345,17 @@ struct FoundationOpenVAFProcessRunnerTests {
         defer { sandbox.remove() }
 
         let markerURL = sandbox.url.appendingPathComponent("direct-process-exited")
+        // The owned exited leader stays unreaped until descendant cleanup, so
+        // reparenting is no longer an exit-observation mechanism.
+        #if os(Linux)
+        let observeExit = "open my $stat, q{<}, q{/proc/} . $ARGV[0] . q{/stat} or die $!; my $state = <$stat>; close $stat; last if $state =~ /\\) Z /;"
+        #else
+        let observeExit = "my $state = qx{ps -o stat= -p $ARGV[0]}; last if $state =~ /Z/;"
+        #endif
         let script = """
-        /usr/bin/perl -e 'while (getppid() == $ARGV[0]) { select undef, undef, undef, 0.005 } open my $fh, ">", $ARGV[1] or die $!; close $fh; sleep 1' $$ "$1" & printf done
+        /usr/bin/perl -e 'while (1) { \(observeExit) select undef, undef, undef, 0.005 } open my $fh, ">", $ARGV[1] or die $!; close $fh; sleep 1' $$ "$1" & printf done
         """
-        let command = OpenVAFProcessCommand(
+        let command = OpenVAFProcessCommand(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2),
             executableURL: URL(fileURLWithPath: "/bin/sh"),
             arguments: ["-c", script, "openvaf-runner-test", markerURL.path],
             environment: nil,

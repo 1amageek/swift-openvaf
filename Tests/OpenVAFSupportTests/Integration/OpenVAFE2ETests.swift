@@ -32,7 +32,7 @@ struct OpenVAFE2ETests {
         let sourceURL = sandbox.url.appendingPathComponent("resistor.va")
         try Data(Self.resistorModel.utf8).write(to: sourceURL)
 
-        let compiler = CommandLineOpenVAFCompiler(configuration: OpenVAFConfiguration(
+        let compiler = CommandLineOpenVAFCompiler(configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2),
             executable: .path(executableURL.path),
             compileTimeout: .seconds(30),
             availabilityTimeout: .seconds(10),
@@ -94,7 +94,7 @@ struct OpenVAFE2ETests {
 
         let sourceURL = sandbox.url.appendingPathComponent("invalid.va")
         try Data(Self.invalidModel.utf8).write(to: sourceURL)
-        let compiler = CommandLineOpenVAFCompiler(configuration: OpenVAFConfiguration(
+        let compiler = CommandLineOpenVAFCompiler(configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2),
             executable: .path(executableURL.path),
             compileTimeout: .seconds(30),
             availabilityTimeout: .seconds(10),

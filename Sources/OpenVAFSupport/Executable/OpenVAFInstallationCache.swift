@@ -12,6 +12,7 @@ package final class OpenVAFInstallationCache: Sendable {
     package struct Snapshot: Sendable, Equatable {
         fileprivate let executableURL: URL
         fileprivate let key: String
+        package let digestHex: String
     }
 
     private let installations = Mutex<[String: OpenVAFInstallation]>([:])
@@ -22,7 +23,7 @@ package final class OpenVAFInstallationCache: Sendable {
         let standardizedURL = executableURL.standardizedFileURL
         guard let digest = digestHex(of: standardizedURL) else { return nil }
         let key = lengthPrefixed(standardizedURL.path) + lengthPrefixed(digest)
-        return Snapshot(executableURL: standardizedURL, key: key)
+        return Snapshot(executableURL: standardizedURL, key: key, digestHex: digest)
     }
 
     package func installation(for snapshot: Snapshot) -> OpenVAFInstallation? {

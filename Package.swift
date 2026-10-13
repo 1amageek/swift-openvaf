@@ -3,12 +3,12 @@ import PackageDescription
 
 let circuiteFoundationDependency: Package.Dependency = .package(
     url: "https://github.com/1amageek/CircuiteFoundation.git",
-    exact: "26.812.0"
+    revision: "c952ac5ebe3c21bf0cbd6d6ac239130efd732b3a"
 )
 
 let signoffToolSupportDependency: Package.Dependency = .package(
     url: "https://github.com/1amageek/SignoffToolSupport.git",
-    exact: "26.812.0"
+    revision: "9cca85eb46bdec65d5c054d43a9f00a892490160"
 )
 
 let package = Package(

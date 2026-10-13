@@ -86,7 +86,7 @@ struct OpenVAFUpstreamFrontendParityTests {
         let sandbox = try UpstreamParityTemporaryDirectory(name: "upstream-openvaf-oracle")
         defer { sandbox.remove() }
 
-        let compiler = CommandLineOpenVAFCompiler(configuration: OpenVAFConfiguration(
+        let compiler = CommandLineOpenVAFCompiler(configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2),
             executable: .path(executableURL.path),
             compileTimeout: .seconds(30),
             availabilityTimeout: .seconds(10),

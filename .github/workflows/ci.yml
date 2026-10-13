@@ -97,6 +97,10 @@ jobs:
         env:
           OPENVAF_BIN: ${{ runner.temp }}/bin/openvaf
           OPENVAF_EXPECTED_BINARY_SHA256: 6918195bc6cca54016095923bea190f7a1d96dd8b062104c602e8c28578cb5e3
+          # Fixture retention matches the existing 262144-byte process-output test.
+          OPENVAF_MAXIMUM_OUTPUT_BYTES: "262144"
+          OPENVAF_CLEANUP_TIMEOUT_SECONDS: "2"
+          OPENVAF_TARGET: x86_64-unknown-linux
           OPENVAF_UPSTREAM_ROOT: ${{ github.workspace }}/.openvaf-upstream
           OPENVAF_EVIDENCE_ROOT: ${{ github.workspace }}/.real-tool-evidence/qualification
         run: |

@@ -1,4 +1,5 @@
 import Foundation
+import SignoffToolSupport
 
 #if OpenVAFCLI
 
@@ -36,6 +37,7 @@ public struct OpenVAFInstallation: Sendable, Equatable {
 
 /// Structured reason why OpenVAF cannot currently be used.
 public enum OpenVAFUnavailableReason: Sendable, Equatable {
+    case processFailed(TimedProcessFailure)
     case invalidConfiguration(field: String, message: String)
     case executableNotFound(name: String, searchedPaths: [String])
     case invalidExecutableName(String, message: String)

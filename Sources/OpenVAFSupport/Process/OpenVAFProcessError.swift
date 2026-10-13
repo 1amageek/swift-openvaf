@@ -1,8 +1,10 @@
 import Foundation
+import SignoffToolSupport
 
 #if OpenVAFCLI
 
 package enum OpenVAFProcessError: Error, Sendable, Equatable {
+    case executionFailed(TimedProcessFailure, startedAt: Date, finishedAt: Date)
     case launchFailed(executablePath: String, message: String)
     case timedOut(
         executablePath: String,

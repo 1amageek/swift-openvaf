@@ -28,7 +28,7 @@ struct VerilogACompilerFrontendOracleComparisonTests {
         let sandbox = try OracleTemporaryDirectory(name: "swift-openvaf-oracle")
         defer { sandbox.remove() }
 
-        let commandLineCompiler = CommandLineOpenVAFCompiler(configuration: OpenVAFConfiguration(
+        let commandLineCompiler = CommandLineOpenVAFCompiler(configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2),
             executable: .path(executableURL.path),
             compileTimeout: .seconds(30),
             availabilityTimeout: .seconds(10),

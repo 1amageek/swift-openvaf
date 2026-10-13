@@ -98,12 +98,12 @@ struct OpenVAFQualificationCLI {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let sourceURL = root.appendingPathComponent("resistor.va")
         try Data(resistorModel.utf8).write(to: sourceURL, options: .atomic)
-        let compiler = compiler(
+        let compiler = try compiler(
             executableURL: executableURL,
             environment: environment,
             compileTimeout: .seconds(30)
         )
-        let result = try await compiler.compile(OpenVAFCompilationRequest(
+        let result = try await compile(compiler, environment: environment, request: OpenVAFCompilationRequest(
             sourceURL: sourceURL,
             outputDirectory: root.appendingPathComponent("output"),
             outputFileName: "resistor.osdi"
@@ -131,13 +131,13 @@ struct OpenVAFQualificationCLI {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let sourceURL = root.appendingPathComponent("invalid.va")
         try Data(invalidModel.utf8).write(to: sourceURL, options: .atomic)
-        let compiler = compiler(
+        let compiler = try compiler(
             executableURL: executableURL,
             environment: environment,
             compileTimeout: .seconds(30)
         )
         do {
-            _ = try await compiler.compile(OpenVAFCompilationRequest(
+            _ = try await compile(compiler, environment: environment, request: OpenVAFCompilationRequest(
                 sourceURL: sourceURL,
                 outputDirectory: root.appendingPathComponent("output"),
                 outputFileName: "invalid.osdi"
@@ -169,13 +169,13 @@ struct OpenVAFQualificationCLI {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let sourceURL = root.appendingPathComponent("timeout.va")
         try Data(resistorModel.utf8).write(to: sourceURL, options: .atomic)
-        let compiler = compiler(
+        let compiler = try compiler(
             executableURL: executableURL,
             environment: environment,
             compileTimeout: .nanoseconds(1)
         )
         do {
-            _ = try await compiler.compile(OpenVAFCompilationRequest(
+            _ = try await compile(compiler, environment: environment, request: OpenVAFCompilationRequest(
                 sourceURL: sourceURL,
                 outputDirectory: root.appendingPathComponent("output"),
                 outputFileName: "timeout.osdi"
@@ -184,7 +184,8 @@ struct OpenVAFQualificationCLI {
         } catch let error as OpenVAFQualificationError {
             throw error
         } catch let error as OpenVAFError {
-            guard case .compilationTimedOut(let failure, _) = error else {
+            guard case .processFailed(let processFailure, let report, _) = error,
+                  case .timedOut = processFailure.cause, let failure = report else {
                 throw OpenVAFQualificationError.unexpectedCompilationError(
                     error.localizedDescription
                 )
@@ -209,7 +210,7 @@ struct OpenVAFQualificationCLI {
             at: outputRoot,
             withIntermediateDirectories: true
         )
-        let compiler = compiler(
+        let compiler = try compiler(
             executableURL: executableURL,
             environment: environment,
             compileTimeout: .seconds(30)
@@ -234,7 +235,7 @@ struct OpenVAFQualificationCLI {
                 at: caseRoot,
                 withIntermediateDirectories: true
             )
-            let result = try await compiler.compile(OpenVAFCompilationRequest(
+            let result = try await compile(compiler, environment: environment, request: OpenVAFCompilationRequest(
                 sourceURL: sourceURL,
                 outputDirectory: caseRoot.appendingPathComponent("output"),
                 outputFileName: "upstream-\(index + 1).osdi"
@@ -251,16 +252,44 @@ struct OpenVAFQualificationCLI {
         return resultPaths
     }
 
+    private static func compile(_ compiler: any OpenVAFCompiler, environment: [String: String],
+        request: OpenVAFCompilationRequest) async throws -> OpenVAFCompilationResult {
+        do { return try await compiler.compile(request) }
+        catch let error as OpenVAFError {
+            if case .processFailed(let failure, let report, let evidenceFailure) = error,
+               let cleanup = failure.cleanupHandle {
+                let text = try required("OPENVAF_CLEANUP_TIMEOUT_SECONDS", environment: environment)
+                guard let seconds = Double(text), seconds.isFinite, seconds > 0 else { throw error }
+                do { try await cleanup.close(timeoutSeconds: seconds) }
+                catch {
+                    throw OpenVAFError.processFailed(failure, report: report,
+                        evidenceFailure: [evidenceFailure, "CLI cleanup retry: \(error.localizedDescription)"]
+                            .compactMap { $0 }.joined(separator: "; "))
+                }
+            }
+            throw error
+        }
+    }
+
     private static func compiler(
         executableURL: URL,
         environment: [String: String],
         compileTimeout: Duration
-    ) -> CommandLineOpenVAFCompiler {
-        CommandLineOpenVAFCompiler(configuration: OpenVAFConfiguration(
+    ) throws -> CommandLineOpenVAFCompiler {
+        let outputText = try required("OPENVAF_MAXIMUM_OUTPUT_BYTES", environment: environment)
+        let cleanupText = try required("OPENVAF_CLEANUP_TIMEOUT_SECONDS", environment: environment)
+        guard let maximumOutputByteCount = UInt64(outputText), maximumOutputByteCount > 0,
+              let cleanupSeconds = Double(cleanupText), cleanupSeconds.isFinite, cleanupSeconds > 0 else {
+            throw OpenVAFQualificationError.unexpectedCompilationError("Invalid explicit process budgets")
+        }
+        return CommandLineOpenVAFCompiler(configuration: OpenVAFConfiguration(
+            maximumOutputByteCount: maximumOutputByteCount,
+            cleanupTimeout: .seconds(cleanupSeconds),
             executable: .path(executableURL.path),
             compileTimeout: compileTimeout,
             availabilityTimeout: .seconds(10),
-            processEnvironment: environment
+            processEnvironment: environment,
+            compilerArguments: ["--target", try required("OPENVAF_TARGET", environment: environment)]
         ))
     }
 

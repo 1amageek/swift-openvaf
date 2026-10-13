@@ -11,7 +11,7 @@ import Testing
 struct CommandLineOpenVAFCompilerTests {
     @Test("Availability reports resolved version")
     func availabilityReportsResolvedVersion() async throws {
-        let executableURL = URL(fileURLWithPath: "/tmp/openvaf")
+        let executableURL = URL(fileURLWithPath: "/bin/sh")
         let runner = RecordingProcessRunner { command in
             #expect(command.arguments == ["--version"])
             return OpenVAFProcessResult(
@@ -23,7 +23,7 @@ struct CommandLineOpenVAFCompilerTests {
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": "/tmp"]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": "/tmp"]),
             executableResolver: StaticExecutableResolver(url: executableURL),
             processRunner: runner
         )
@@ -42,7 +42,7 @@ struct CommandLineOpenVAFCompilerTests {
 
     @Test("Availability prefers OpenVAF version over date-like tokens")
     func availabilityPrefersOpenVAFVersionOverDateLikeTokens() async throws {
-        let executableURL = URL(fileURLWithPath: "/tmp/openvaf")
+        let executableURL = URL(fileURLWithPath: "/bin/sh")
         let runner = RecordingProcessRunner { _ in
             OpenVAFProcessResult(
                 exitCode: 0,
@@ -53,7 +53,7 @@ struct CommandLineOpenVAFCompilerTests {
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": "/tmp"]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": "/tmp"]),
             executableResolver: StaticExecutableResolver(url: executableURL),
             processRunner: runner
         )
@@ -70,7 +70,7 @@ struct CommandLineOpenVAFCompilerTests {
 
     @Test("Availability skips OpenVAF-prefixed date-like tokens")
     func availabilitySkipsOpenVAFPrefixedDateLikeTokens() async throws {
-        let executableURL = URL(fileURLWithPath: "/tmp/openvaf")
+        let executableURL = URL(fileURLWithPath: "/bin/sh")
         let runner = RecordingProcessRunner { _ in
             OpenVAFProcessResult(
                 exitCode: 0,
@@ -81,7 +81,7 @@ struct CommandLineOpenVAFCompilerTests {
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": "/tmp"]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": "/tmp"]),
             executableResolver: StaticExecutableResolver(url: executableURL),
             processRunner: runner
         )
@@ -127,7 +127,7 @@ struct CommandLineOpenVAFCompilerTests {
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: executableURL),
             processRunner: runner
         )
@@ -177,7 +177,7 @@ struct CommandLineOpenVAFCompilerTests {
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: executableURL),
             processRunner: runner
         )
@@ -208,7 +208,7 @@ struct CommandLineOpenVAFCompilerTests {
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": "/missing"]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": "/missing"]),
             executableResolver: StaticExecutableResolver(error: .executableNotFound(
                 name: "openvaf",
                 searchedPaths: ["/missing"]
@@ -226,7 +226,7 @@ struct CommandLineOpenVAFCompilerTests {
 
     @Test("Availability reports invalid executable names without launching")
     func availabilityReportsInvalidExecutableNamesWithoutLaunching() async throws {
-        let compiler = CommandLineOpenVAFCompiler(configuration: OpenVAFConfiguration(
+        let compiler = CommandLineOpenVAFCompiler(configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2),
             executable: .name("../openvaf"),
             processEnvironment: ["PATH": "/missing"]
         ))
@@ -252,11 +252,11 @@ struct CommandLineOpenVAFCompilerTests {
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2),
                 availabilityTimeout: .zero,
                 processEnvironment: ["PATH": "/missing"]
             ),
-            executableResolver: StaticExecutableResolver(url: URL(fileURLWithPath: "/tmp/openvaf")),
+            executableResolver: StaticExecutableResolver(url: URL(fileURLWithPath: "/bin/sh")),
             processRunner: runner
         )
 
@@ -281,11 +281,11 @@ struct CommandLineOpenVAFCompilerTests {
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2),
                 terminationGrace: .seconds(-1),
                 processEnvironment: ["PATH": "/missing"]
             ),
-            executableResolver: StaticExecutableResolver(url: URL(fileURLWithPath: "/tmp/openvaf")),
+            executableResolver: StaticExecutableResolver(url: URL(fileURLWithPath: "/bin/sh")),
             processRunner: runner
         )
 
@@ -310,8 +310,8 @@ struct CommandLineOpenVAFCompilerTests {
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["": "value"]),
-            executableResolver: StaticExecutableResolver(url: URL(fileURLWithPath: "/tmp/openvaf")),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["": "value"]),
+            executableResolver: StaticExecutableResolver(url: URL(fileURLWithPath: "/bin/sh")),
             processRunner: runner
         )
 
@@ -336,11 +336,11 @@ struct CommandLineOpenVAFCompilerTests {
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2),
                 executable: .path(""),
                 processEnvironment: ["PATH": "/missing"]
             ),
-            executableResolver: StaticExecutableResolver(url: URL(fileURLWithPath: "/tmp/openvaf")),
+            executableResolver: StaticExecutableResolver(url: URL(fileURLWithPath: "/bin/sh")),
             processRunner: runner
         )
 
@@ -365,7 +365,7 @@ struct CommandLineOpenVAFCompilerTests {
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": "/missing"]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": "/missing"]),
             executableResolver: StaticExecutableResolver(error: .fileSystemFailure(
                 operation: "resolve executable",
                 path: "/missing/openvaf",
@@ -432,7 +432,7 @@ struct CommandLineOpenVAFCompilerTests {
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2),
                 processEnvironment: ["PATH": sandbox.url.path],
                 compilerArguments: ["--compact"]
             ),
@@ -493,7 +493,7 @@ struct CommandLineOpenVAFCompilerTests {
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
             processRunner: runner
         )
@@ -517,9 +517,9 @@ struct CommandLineOpenVAFCompilerTests {
         let sourceURL = try #require(URL(string: "https://example.com/model.va"))
         let outputDirectory = sandbox.url.appendingPathComponent("out")
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
-            processRunner: RecordingProcessRunner { _ in
+            processRunner: RecordingProcessRunner(versionForCompilation: "1.2.3") { _ in
                 Issue.record("Runner should not be called when the source URL is not a file URL")
                 return OpenVAFProcessResult(
                     exitCode: 0,
@@ -551,9 +551,9 @@ struct CommandLineOpenVAFCompilerTests {
         try "module model; endmodule\n".write(to: sourceURL, atomically: true, encoding: .utf8)
 
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
-            processRunner: RecordingProcessRunner { _ in
+            processRunner: RecordingProcessRunner(versionForCompilation: "1.2.3") { _ in
                 Issue.record("Runner should not be called when the output directory URL is not a file URL")
                 return OpenVAFProcessResult(
                     exitCode: 0,
@@ -585,9 +585,9 @@ struct CommandLineOpenVAFCompilerTests {
         try "not a directory\n".write(to: outputDirectory, atomically: true, encoding: .utf8)
 
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
-            processRunner: RecordingProcessRunner { _ in
+            processRunner: RecordingProcessRunner(versionForCompilation: "1.2.3") { _ in
                 Issue.record("Runner should not be called when the output directory path is a file")
                 return OpenVAFProcessResult(
                     exitCode: 0,
@@ -618,7 +618,7 @@ struct CommandLineOpenVAFCompilerTests {
         let missingSourceURL = sandbox.url.appendingPathComponent("missing.va")
         let outputDirectory = sandbox.url.appendingPathComponent("out")
         try "not a directory\n".write(to: outputDirectory, atomically: true, encoding: .utf8)
-        let compiler = CommandLineOpenVAFCompiler(configuration: OpenVAFConfiguration(
+        let compiler = CommandLineOpenVAFCompiler(configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2),
             processEnvironment: ["PATH": sandbox.url.path]
         ))
 
@@ -644,9 +644,9 @@ struct CommandLineOpenVAFCompilerTests {
         try "module model; endmodule\n".write(to: sourceURL, atomically: true, encoding: .utf8)
 
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
-            processRunner: RecordingProcessRunner { _ in
+            processRunner: RecordingProcessRunner(versionForCompilation: "1.2.3") { _ in
                 Issue.record("Runner should not be called when the include root URL is not a file URL")
                 return OpenVAFProcessResult(
                     exitCode: 0,
@@ -680,9 +680,9 @@ struct CommandLineOpenVAFCompilerTests {
         let sourceURL = try #require(URL(string: "file://example.com\(sandbox.url.path)/model.va"))
         let outputDirectory = sandbox.url.appendingPathComponent("out")
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
-            processRunner: RecordingProcessRunner { _ in
+            processRunner: RecordingProcessRunner(versionForCompilation: "1.2.3") { _ in
                 Issue.record("Runner should not be called when the source file URL host is not local")
                 return OpenVAFProcessResult(
                     exitCode: 0,
@@ -714,9 +714,9 @@ struct CommandLineOpenVAFCompilerTests {
         try "module model; endmodule\n".write(to: sourceURL, atomically: true, encoding: .utf8)
 
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
-            processRunner: RecordingProcessRunner { _ in
+            processRunner: RecordingProcessRunner(versionForCompilation: "1.2.3") { _ in
                 Issue.record("Runner should not be called when the output directory file URL host is not local")
                 return OpenVAFProcessResult(
                     exitCode: 0,
@@ -747,9 +747,9 @@ struct CommandLineOpenVAFCompilerTests {
         let outputDirectory = sandbox.url.appendingPathComponent("out")
         let includeRootDirectory = try #require(URL(string: "file://example.com\(sandbox.url.path)/project"))
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
-            processRunner: RecordingProcessRunner { _ in
+            processRunner: RecordingProcessRunner(versionForCompilation: "1.2.3") { _ in
                 Issue.record("Runner should not be called when the include root file URL host is not local")
                 return OpenVAFProcessResult(
                     exitCode: 0,
@@ -783,9 +783,9 @@ struct CommandLineOpenVAFCompilerTests {
         let sourceURL = try #require(URL(string: "file://localhost"))
         let outputDirectory = sandbox.url.appendingPathComponent("out")
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
-            processRunner: RecordingProcessRunner { _ in
+            processRunner: RecordingProcessRunner(versionForCompilation: "1.2.3") { _ in
                 Issue.record("Runner should not be called when the source file URL path is empty")
                 return OpenVAFProcessResult(
                     exitCode: 0,
@@ -817,9 +817,9 @@ struct CommandLineOpenVAFCompilerTests {
         try "module model; endmodule\n".write(to: sourceURL, atomically: true, encoding: .utf8)
 
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
-            processRunner: RecordingProcessRunner { _ in
+            processRunner: RecordingProcessRunner(versionForCompilation: "1.2.3") { _ in
                 Issue.record("Runner should not be called when the output directory file URL path is empty")
                 return OpenVAFProcessResult(
                     exitCode: 0,
@@ -850,9 +850,9 @@ struct CommandLineOpenVAFCompilerTests {
         let outputDirectory = sandbox.url.appendingPathComponent("out")
         let includeRootDirectory = try #require(URL(string: "file://localhost"))
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
-            processRunner: RecordingProcessRunner { _ in
+            processRunner: RecordingProcessRunner(versionForCompilation: "1.2.3") { _ in
                 Issue.record("Runner should not be called when the include root file URL path is empty")
                 return OpenVAFProcessResult(
                     exitCode: 0,
@@ -889,9 +889,9 @@ struct CommandLineOpenVAFCompilerTests {
             .replacingOccurrences(of: "model.va", with: "model%00.va")))
         let outputDirectory = sandbox.url.appendingPathComponent("out")
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
-            processRunner: RecordingProcessRunner { _ in
+            processRunner: RecordingProcessRunner(versionForCompilation: "1.2.3") { _ in
                 Issue.record("Runner should not be called when the source path contains NUL")
                 return OpenVAFProcessResult(
                     exitCode: 0,
@@ -925,9 +925,9 @@ struct CommandLineOpenVAFCompilerTests {
         try "module model; endmodule\n".write(to: sourceURL, atomically: true, encoding: .utf8)
 
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
-            processRunner: RecordingProcessRunner { _ in
+            processRunner: RecordingProcessRunner(versionForCompilation: "1.2.3") { _ in
                 Issue.record("Runner should not be called when the output directory path contains NUL")
                 return OpenVAFProcessResult(
                     exitCode: 0,
@@ -960,9 +960,9 @@ struct CommandLineOpenVAFCompilerTests {
             .appendingPathComponent("project")
             .absoluteString + "%00"))
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
-            processRunner: RecordingProcessRunner { _ in
+            processRunner: RecordingProcessRunner(versionForCompilation: "1.2.3") { _ in
                 Issue.record("Runner should not be called when the include root path contains NUL")
                 return OpenVAFProcessResult(
                     exitCode: 0,
@@ -1022,7 +1022,7 @@ struct CommandLineOpenVAFCompilerTests {
 
         func compile(environment: [String: String]) async throws -> OpenVAFCompilationResult {
             let compiler = CommandLineOpenVAFCompiler(
-                configuration: OpenVAFConfiguration(processEnvironment: environment),
+                configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: environment),
                 executableResolver: StaticExecutableResolver(url: executableURL),
                 processRunner: runner
             )
@@ -1082,7 +1082,7 @@ struct CommandLineOpenVAFCompilerTests {
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), ),
             executableResolver: StaticExecutableResolver(url: executableURL),
             processRunner: runner
         )
@@ -1131,7 +1131,7 @@ struct CommandLineOpenVAFCompilerTests {
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
             processRunner: runner
         )
@@ -1187,7 +1187,7 @@ struct CommandLineOpenVAFCompilerTests {
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
             processRunner: runner
         )
@@ -1245,7 +1245,7 @@ struct CommandLineOpenVAFCompilerTests {
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
             processRunner: runner
         )
@@ -1302,7 +1302,7 @@ module model; endmodule
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
             processRunner: runner
         )
@@ -1369,7 +1369,7 @@ module model; endmodule
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
             processRunner: runner
         )
@@ -1432,7 +1432,7 @@ module model; endmodule
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
             processRunner: runner
         )
@@ -1492,7 +1492,7 @@ module model; endmodule
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: OverwritingFileExecutableResolver(
                 executableURL: executableURL,
                 fileURL: sourceURL,
@@ -1561,7 +1561,7 @@ module model; endmodule
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: OverwritingFileExecutableResolver(
                 executableURL: executableURL,
                 fileURL: includeURL,
@@ -1619,7 +1619,7 @@ module model; endmodule
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
             processRunner: runner
         )
@@ -1678,7 +1678,7 @@ module model; endmodule
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
             processRunner: runner
         )
@@ -1749,7 +1749,7 @@ module model; endmodule
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
             processRunner: runner
         )
@@ -1785,9 +1785,9 @@ module model; endmodule
         try "`define MODEL_OFFSET 2\n".write(to: includeURL, atomically: true, encoding: .utf8)
 
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
-            processRunner: RecordingProcessRunner { _ in
+            processRunner: RecordingProcessRunner(versionForCompilation: "1.2.3") { _ in
                 Issue.record("Runner should not be called when include is outside the include root")
                 return OpenVAFProcessResult(
                     exitCode: 0,
@@ -1824,9 +1824,9 @@ module model; endmodule
         try "`define MODEL_OFFSET 2\n".write(to: includeURL, atomically: true, encoding: .utf8)
 
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
-            processRunner: RecordingProcessRunner { _ in
+            processRunner: RecordingProcessRunner(versionForCompilation: "1.2.3") { _ in
                 Issue.record("Runner should not be called when an absolute include path is present")
                 return OpenVAFProcessResult(
                     exitCode: 0,
@@ -1874,7 +1874,7 @@ module model; endmodule
         )
 
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
             processRunner: RecordingProcessRunner { command in
                 if command.arguments == ["--version"] {
@@ -1958,7 +1958,7 @@ module model; endmodule
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
             processRunner: runner
         )
@@ -2024,7 +2024,7 @@ module model; endmodule
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
             processRunner: runner
         )
@@ -2062,9 +2062,9 @@ module model; endmodule
         )
 
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
-            processRunner: RecordingProcessRunner { _ in
+            processRunner: RecordingProcessRunner(versionForCompilation: "1.2.3") { _ in
                 Issue.record("Runner should not be called when include symlink escapes the include root")
                 return OpenVAFProcessResult(
                     exitCode: 0,
@@ -2122,7 +2122,7 @@ module model; endmodule
         try writeExecutableMarker("stable", to: executableURL)
 
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: SwappingIncludeExecutableResolver(
                 executableURL: executableURL,
                 symlinkURL: symlinkIncludeURL,
@@ -2179,9 +2179,9 @@ module model; endmodule
         try "module defs; endmodule\n".write(to: includeURL, atomically: true, encoding: .utf8)
 
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
-            processRunner: RecordingProcessRunner { _ in
+            processRunner: RecordingProcessRunner(versionForCompilation: "1.2.3") { _ in
                 Issue.record("Runner should not be called when output file name collides with a staged include")
                 return OpenVAFProcessResult(
                     exitCode: 0,
@@ -2221,9 +2221,9 @@ module model; endmodule
         try "not generated output\n".write(to: includeURL, atomically: true, encoding: .utf8)
 
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
-            processRunner: RecordingProcessRunner { _ in
+            processRunner: RecordingProcessRunner(versionForCompilation: "1.2.3") { _ in
                 Issue.record("Runner should not be called when output file name collides with a staged include")
                 return OpenVAFProcessResult(
                     exitCode: 0,
@@ -2275,7 +2275,7 @@ module model; endmodule
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
             processRunner: runner
         )
@@ -2296,9 +2296,9 @@ module model; endmodule
         try createFIFO(at: sourceURL)
 
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
-            processRunner: RecordingProcessRunner { _ in
+            processRunner: RecordingProcessRunner(versionForCompilation: "1.2.3") { _ in
                 Issue.record("Runner should not be called when source is not regular")
                 return OpenVAFProcessResult(
                     exitCode: 0,
@@ -2328,7 +2328,7 @@ module model; endmodule
         let sourceURL = sandbox.url.appendingPathComponent("bad.va")
         try "module bad; endmodule\n".write(to: sourceURL, atomically: true, encoding: .utf8)
 
-        let runner = RecordingProcessRunner { _ in
+        let runner = RecordingProcessRunner(versionForCompilation: "1.2.3") { _ in
             OpenVAFProcessResult(
                 exitCode: 2,
                 standardOutput: "",
@@ -2338,7 +2338,7 @@ module model; endmodule
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
             processRunner: runner
         )
@@ -2388,7 +2388,7 @@ module model; endmodule
         try "module linked; endmodule\n".write(to: targetSourceURL, atomically: true, encoding: .utf8)
         try FileManager.default.createSymbolicLink(at: linkedSourceURL, withDestinationURL: targetSourceURL)
 
-        let runner = RecordingProcessRunner { _ in
+        let runner = RecordingProcessRunner(versionForCompilation: "1.2.3") { _ in
             OpenVAFProcessResult(
                 exitCode: 2,
                 standardOutput: "",
@@ -2398,7 +2398,7 @@ module model; endmodule
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
             processRunner: runner
         )
@@ -2430,7 +2430,7 @@ module model; endmodule
         let outputDirectory = sandbox.url.appendingPathComponent("out")
         try "module kept; endmodule\n".write(to: sourceURL, atomically: true, encoding: .utf8)
 
-        let runner = RecordingProcessRunner { _ in
+        let runner = RecordingProcessRunner(versionForCompilation: "1.2.3") { _ in
             OpenVAFProcessResult(
                 exitCode: 2,
                 standardOutput: "",
@@ -2440,7 +2440,7 @@ module model; endmodule
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2),
                 processEnvironment: ["PATH": sandbox.url.path],
                 keepsFailedWorkingDirectories: true
             ),
@@ -2497,7 +2497,7 @@ module model; endmodule
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
             processRunner: runner
         )
@@ -2549,7 +2549,7 @@ module model; endmodule
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
             processRunner: runner
         )
@@ -2604,7 +2604,7 @@ module model; endmodule
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
             processRunner: runner
         )
@@ -2636,7 +2636,7 @@ module model; endmodule
         let outputDirectory = sandbox.url.appendingPathComponent("out")
         try "module missing; endmodule\n".write(to: sourceURL, atomically: true, encoding: .utf8)
 
-        let runner = RecordingProcessRunner { _ in
+        let runner = RecordingProcessRunner(versionForCompilation: "1.2.3") { _ in
             OpenVAFProcessResult(
                 exitCode: 0,
                 standardOutput: "ok",
@@ -2646,7 +2646,7 @@ module model; endmodule
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
             processRunner: runner
         )
@@ -2701,7 +2701,7 @@ module model; endmodule
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
             processRunner: runner
         )
@@ -2756,7 +2756,7 @@ module model; endmodule
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
             processRunner: runner
         )
@@ -2812,7 +2812,7 @@ module model; endmodule
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
             processRunner: runner
         )
@@ -2866,7 +2866,7 @@ module model; endmodule
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
             processRunner: runner
         )
@@ -2918,7 +2918,7 @@ module model; endmodule
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
             processRunner: runner
         )
@@ -2947,9 +2947,9 @@ module model; endmodule
         try "module model; endmodule\n".write(to: sourceURL, atomically: true, encoding: .utf8)
 
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
-            processRunner: RecordingProcessRunner { _ in
+            processRunner: RecordingProcessRunner(versionForCompilation: "1.2.3") { _ in
                 Issue.record("Runner should not be called when output file name is invalid")
                 return OpenVAFProcessResult(
                     exitCode: 0,
@@ -2982,9 +2982,9 @@ module model; endmodule
         try "module model; endmodule\n".write(to: sourceURL, atomically: true, encoding: .utf8)
 
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
-            processRunner: RecordingProcessRunner { _ in
+            processRunner: RecordingProcessRunner(versionForCompilation: "1.2.3") { _ in
                 Issue.record("Runner should not be called when output file name contains NUL")
                 return OpenVAFProcessResult(
                     exitCode: 0,
@@ -3016,7 +3016,7 @@ module model; endmodule
         let sourceURL = sandbox.url.appendingPathComponent("model.va")
         try "module model; endmodule\n".write(to: sourceURL, atomically: true, encoding: .utf8)
 
-        let runner = RecordingProcessRunner { _ in
+        let runner = RecordingProcessRunner(versionForCompilation: "1.2.3") { _ in
             Issue.record("Runner should not be called when output file name is invalid")
             return OpenVAFProcessResult(
                 exitCode: 0,
@@ -3027,7 +3027,7 @@ module model; endmodule
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
             processRunner: runner
         )
@@ -3054,12 +3054,12 @@ module model; endmodule
         try "module model; endmodule\n".write(to: sourceURL, atomically: true, encoding: .utf8)
 
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": "/missing"]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": "/missing"]),
             executableResolver: StaticExecutableResolver(error: .executableNotFound(
                 name: "openvaf",
                 searchedPaths: ["/missing"]
             )),
-            processRunner: RecordingProcessRunner { _ in
+            processRunner: RecordingProcessRunner(versionForCompilation: "1.2.3") { _ in
                 Issue.record("Runner should not be called when executable resolution fails")
                 return OpenVAFProcessResult(
                     exitCode: 0,
@@ -3089,7 +3089,7 @@ module model; endmodule
         let outputDirectory = sandbox.url.appendingPathComponent("out")
         try "module model; endmodule\n".write(to: sourceURL, atomically: true, encoding: .utf8)
 
-        let compiler = CommandLineOpenVAFCompiler(configuration: OpenVAFConfiguration(
+        let compiler = CommandLineOpenVAFCompiler(configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2),
             executable: .name("../openvaf"),
             processEnvironment: ["PATH": sandbox.url.path]
         ))
@@ -3110,7 +3110,7 @@ module model; endmodule
 
         let missingSourceURL = sandbox.url.appendingPathComponent("missing.va")
         let outputDirectory = sandbox.url.appendingPathComponent("out")
-        let compiler = CommandLineOpenVAFCompiler(configuration: OpenVAFConfiguration(
+        let compiler = CommandLineOpenVAFCompiler(configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2),
             executable: .name("../openvaf"),
             processEnvironment: ["PATH": sandbox.url.path]
         ))
@@ -3131,7 +3131,7 @@ module model; endmodule
 
         let missingSourceURL = sandbox.url.appendingPathComponent("missing.va")
         let outputDirectory = sandbox.url.appendingPathComponent("out")
-        let compiler = CommandLineOpenVAFCompiler(configuration: OpenVAFConfiguration(
+        let compiler = CommandLineOpenVAFCompiler(configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2),
             executable: .environment(variable: "OPENVAF_BIN", fallbackName: "sub/openvaf"),
             processEnvironment: ["PATH": sandbox.url.path]
         ))
@@ -3152,7 +3152,7 @@ module model; endmodule
 
         let missingSourceURL = sandbox.url.appendingPathComponent("missing.va")
         let outputDirectory = sandbox.url.appendingPathComponent("out")
-        let compiler = CommandLineOpenVAFCompiler(configuration: OpenVAFConfiguration(
+        let compiler = CommandLineOpenVAFCompiler(configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2),
             executable: .path(""),
             processEnvironment: ["PATH": sandbox.url.path]
         ))
@@ -3176,12 +3176,12 @@ module model; endmodule
         try "module model; endmodule\n".write(to: sourceURL, atomically: true, encoding: .utf8)
 
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2),
                 compileTimeout: .zero,
                 processEnvironment: ["PATH": sandbox.url.path]
             ),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
-            processRunner: RecordingProcessRunner { _ in
+            processRunner: RecordingProcessRunner(versionForCompilation: "1.2.3") { _ in
                 Issue.record("Runner should not be called when configuration is invalid")
                 return OpenVAFProcessResult(
                     exitCode: 0,
@@ -3212,13 +3212,13 @@ module model; endmodule
         try "module model; endmodule\n".write(to: sourceURL, atomically: true, encoding: .utf8)
 
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2),
                 terminationGrace: .milliseconds(10),
                 postExitOutputDrainGrace: .seconds(-1),
                 processEnvironment: ["PATH": sandbox.url.path]
             ),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
-            processRunner: RecordingProcessRunner { _ in
+            processRunner: RecordingProcessRunner(versionForCompilation: "1.2.3") { _ in
                 Issue.record("Runner should not be called when post-exit output drain grace is invalid")
                 return OpenVAFProcessResult(
                     exitCode: 0,
@@ -3249,12 +3249,12 @@ module model; endmodule
         try "module model; endmodule\n".write(to: sourceURL, atomically: true, encoding: .utf8)
 
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2),
                 executable: .environment(variable: "", fallbackName: "openvaf"),
                 processEnvironment: ["PATH": sandbox.url.path]
             ),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
-            processRunner: RecordingProcessRunner { _ in
+            processRunner: RecordingProcessRunner(versionForCompilation: "1.2.3") { _ in
                 Issue.record("Runner should not be called when configuration is invalid")
                 return OpenVAFProcessResult(
                     exitCode: 0,
@@ -3285,12 +3285,12 @@ module model; endmodule
         try "module model; endmodule\n".write(to: sourceURL, atomically: true, encoding: .utf8)
 
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2),
                 processEnvironment: ["PATH": sandbox.url.path],
                 compilerArguments: ["--flag\0value"]
             ),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
-            processRunner: RecordingProcessRunner { _ in
+            processRunner: RecordingProcessRunner(versionForCompilation: "1.2.3") { _ in
                 Issue.record("Runner should not be called when compiler arguments are invalid")
                 return OpenVAFProcessResult(
                     exitCode: 0,
@@ -3321,12 +3321,12 @@ module model; endmodule
         try "module model; endmodule\n".write(to: sourceURL, atomically: true, encoding: .utf8)
 
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2),
                 processEnvironment: ["PATH": sandbox.url.path],
                 compilerArguments: ["--output=../escaped.osdi"]
             ),
             executableResolver: StaticExecutableResolver(url: sandbox.url.appendingPathComponent("openvaf")),
-            processRunner: RecordingProcessRunner { _ in
+            processRunner: RecordingProcessRunner(versionForCompilation: "1.2.3") { _ in
                 Issue.record("Runner should not be called when compiler arguments redirect output")
                 return OpenVAFProcessResult(
                     exitCode: 0,
@@ -3367,7 +3367,7 @@ module model; endmodule
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: DeletingExecutableResolver(
                 url: sandbox.url.appendingPathComponent("openvaf"),
                 fileToDelete: sourceURL
@@ -3423,7 +3423,7 @@ module model; endmodule
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: executableURL),
             processRunner: runner
         )
@@ -3474,7 +3474,7 @@ module model; endmodule
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: executableURL),
             processRunner: runner
         )
@@ -3536,7 +3536,7 @@ module model; endmodule
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: executableURL),
             processRunner: runner
         )
@@ -3550,7 +3550,7 @@ module model; endmodule
         #expect(commands.filter { $0.arguments == ["--version"] }.count == 2)
     }
 
-    @Test("Compile omits OpenVAF version when executable keeps changing during version checks")
+    @Test("Compile refuses executable changes during version checks")
     func compileOmitsOpenVAFVersionWhenExecutableKeepsChangingDuringVersionChecks() async throws {
         let sandbox = try TemporaryDirectory(name: "version-cache-unstable")
         defer { sandbox.remove() }
@@ -3598,21 +3598,20 @@ module model; endmodule
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: executableURL),
             processRunner: runner
         )
 
-        let artifact = try await compiler.compile(sourceAt: sourceURL, to: outputDirectory)
+        await #expect(throws: OpenVAFError.identityChanged(path: executableURL.path)) {
+            try await compiler.compile(sourceAt: sourceURL, to: outputDirectory)
+        }
         let commands = await runner.recordedCommands()
-
-        #expect(artifact.openVAFVersion == nil)
-        #expect(artifact.exitCode == 0)
         #expect(commands.filter { $0.arguments == ["--version"] }.count == 2)
-        #expect(commands.filter { $0.arguments != ["--version"] }.count == 1)
+        #expect(commands.filter { $0.arguments != ["--version"] }.isEmpty)
     }
 
-    @Test("Compile omits OpenVAF version when executable changes during compilation")
+    @Test("Compile refuses executable changes during compilation")
     func compileOmitsOpenVAFVersionWhenExecutableChangesDuringCompilation() async throws {
         let sandbox = try TemporaryDirectory(name: "version-artifact-replacement-race")
         defer { sandbox.remove() }
@@ -3647,15 +3646,21 @@ module model; endmodule
             )
         }
         let compiler = CommandLineOpenVAFCompiler(
-            configuration: OpenVAFConfiguration(processEnvironment: ["PATH": sandbox.url.path]),
+            configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2), processEnvironment: ["PATH": sandbox.url.path]),
             executableResolver: StaticExecutableResolver(url: executableURL),
             processRunner: runner
         )
 
-        let artifact = try await compiler.compile(sourceAt: sourceURL, to: outputDirectory)
+        do {
+            _ = try await compiler.compile(sourceAt: sourceURL, to: outputDirectory)
+            Issue.record("Executable replacement must refuse successful evidence")
+        } catch {
+            guard case .identityChanged(let path, let report) = error else { throw error }
+            #expect(path == executableURL.path)
+            #expect(report?.openVAFVersion == "1.0.0")
+            #expect(report?.provenance.producer.build != nil)
+        }
         let commands = await runner.recordedCommands()
-
-        #expect(artifact.openVAFVersion == nil)
         #expect(commands.filter { $0.arguments == ["--version"] }.count == 1)
     }
 
@@ -3676,7 +3681,7 @@ module model; endmodule
         let sourceURL = sourceDirectory.appendingPathComponent("model.va")
         try "module model; endmodule\n".write(to: sourceURL, atomically: true, encoding: .utf8)
 
-        let compiler = CommandLineOpenVAFCompiler(configuration: OpenVAFConfiguration(
+        let compiler = CommandLineOpenVAFCompiler(configuration: OpenVAFConfiguration(maximumOutputByteCount: 262_144, cleanupTimeout: .seconds(2),
             executable: .name("openvaf"),
             compileTimeout: .seconds(5),
             availabilityTimeout: .seconds(5),
@@ -3818,14 +3823,20 @@ private actor RecordingProcessRunner: OpenVAFProcessRunning {
     typealias Behavior = @Sendable (OpenVAFProcessCommand) async throws -> OpenVAFProcessResult
 
     private let behavior: Behavior
+    private let versionForCompilation: String?
     private(set) var commands: [OpenVAFProcessCommand] = []
 
-    init(behavior: @escaping Behavior) {
+    init(versionForCompilation: String? = nil, behavior: @escaping Behavior) {
         self.behavior = behavior
+        self.versionForCompilation = versionForCompilation
     }
 
     func run(_ command: OpenVAFProcessCommand) async throws -> OpenVAFProcessResult {
         commands.append(command)
+        if let versionForCompilation, command.arguments == ["--version"] {
+            return OpenVAFProcessResult(exitCode: 0, standardOutput: "OpenVAF \(versionForCompilation)\n",
+                standardError: "", startedAt: Date(), finishedAt: Date())
+        }
         return try await behavior(command)
     }
 
@@ -3841,6 +3852,7 @@ private struct TemporaryDirectory {
         url = FileManager.default.temporaryDirectory
             .appendingPathComponent("OpenVAFSupportTests-\(name)-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        try writeExecutableMarker("identified-mock-compiler", to: url.appendingPathComponent("openvaf"))
     }
 
     func remove() {

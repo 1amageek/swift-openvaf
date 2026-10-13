@@ -2,6 +2,7 @@ import CircuiteFoundation
 import CircuiteFoundationFileSystem
 import CircuiteFoundationFoundation
 import Foundation
+import SignoffToolSupport
 #if canImport(CryptoKit)
 import CryptoKit
 #else
@@ -21,7 +22,7 @@ public struct CommandLineOpenVAFCompiler: OpenVAFCompiler {
     private let installationCache: OpenVAFInstallationCache
     private let artifactReferencer: any ArtifactReferencing
 
-    public init(configuration: OpenVAFConfiguration = OpenVAFConfiguration()) {
+    public init(configuration: OpenVAFConfiguration) {
         self.init(
             configuration: configuration,
             executableResolver: PATHOpenVAFExecutableResolver(),
@@ -62,6 +63,8 @@ public struct CommandLineOpenVAFCompiler: OpenVAFCompiler {
         }
 
         let command = OpenVAFProcessCommand(
+            maximumOutputByteCount: configuration.maximumOutputByteCount,
+            cleanupTimeout: configuration.cleanupTimeout,
             executableURL: executableURL,
             arguments: ["--version"],
             environment: environment,
@@ -117,9 +120,13 @@ public struct CommandLineOpenVAFCompiler: OpenVAFCompiler {
                 ))
             }
 
+            guard let version = Self.parseVersion(from: output) else {
+                return .unavailable(.versionCheckFailed(exitCode: result.exitCode,
+                    standardOutput: result.standardOutput, standardError: result.standardError))
+            }
             let installation = OpenVAFInstallation(
                 executableURL: command.executableURL,
-                version: Self.parseVersion(from: output),
+                version: version,
                 rawVersionOutput: output
             )
             if let cacheSnapshot {
@@ -149,9 +156,17 @@ public struct CommandLineOpenVAFCompiler: OpenVAFCompiler {
         let source = try validate(request)
         let executableURL = try executableResolver.resolve(configuration.executable, environment: environment)
         let prepared = try stage(source)
-        let installationMetadata = await availableInstallation(matching: executableURL, environment: environment)
+        let installationMetadata: InstallationMetadata
+        do {
+            installationMetadata = try await availableInstallation(matching: executableURL, environment: environment)
+        } catch {
+            cleanupFailedWorkingDirectory(prepared.stagingRootDirectory)
+            throw error
+        }
         let arguments = configuration.compilerArguments + [prepared.stagedSourceURL.lastPathComponent]
         let command = OpenVAFProcessCommand(
+            maximumOutputByteCount: configuration.maximumOutputByteCount,
+            cleanupTimeout: configuration.cleanupTimeout,
             executableURL: executableURL,
             arguments: arguments,
             environment: environment,
@@ -163,7 +178,25 @@ public struct CommandLineOpenVAFCompiler: OpenVAFCompiler {
         let compileRequestedAt = Date()
 
         do {
+            guard let snapshot = installationMetadata.cacheSnapshot,
+                  installationCache.isStable(snapshot, for: executableURL) else {
+                throw OpenVAFError.identityChanged(path: executableURL.path)
+            }
             let result = try await processRunner.run(command)
+            for input in prepared.inputFiles {
+                guard try sha256HexDigest(of: input.stagedURL) == input.sha256 else {
+                    throw OpenVAFError.inputChanged(path: input.stagedURL.path,
+                        standardOutputData: result.standardOutputData, standardErrorData: result.standardErrorData)
+                }
+            }
+            guard installationCache.isStable(snapshot, for: executableURL) else {
+                throw OpenVAFError.identityChanged(path: executableURL.path, report: try compilationFailure(
+                    prepared: prepared, command: command, installationMetadata: installationMetadata,
+                    exitCode: result.exitCode, standardOutput: result.standardOutputData,
+                    standardError: result.standardErrorData, startedAt: result.startedAt, finishedAt: result.finishedAt,
+                    diagnosticCode: "openvaf.compilation.identity-changed",
+                    diagnosticSummary: "The executable changed during compilation; output is unverified."))
+            }
 
             guard result.exitCode == 0 else {
                 throw OpenVAFError.compilationFailed(try compilationFailure(
@@ -171,8 +204,8 @@ public struct CommandLineOpenVAFCompiler: OpenVAFCompiler {
                     command: command,
                     installationMetadata: installationMetadata,
                     exitCode: result.exitCode,
-                    standardOutput: result.standardOutput,
-                    standardError: result.standardError,
+                    standardOutput: result.standardOutputData,
+                    standardError: result.standardErrorData,
                     startedAt: result.startedAt,
                     finishedAt: result.finishedAt,
                     diagnosticCode: "openvaf.compilation.failed",
@@ -186,8 +219,8 @@ public struct CommandLineOpenVAFCompiler: OpenVAFCompiler {
                     command: command,
                     installationMetadata: installationMetadata,
                     exitCode: result.exitCode,
-                    standardOutput: result.standardOutput,
-                    standardError: result.standardError,
+                    standardOutput: result.standardOutputData,
+                    standardError: result.standardErrorData,
                     startedAt: result.startedAt,
                     finishedAt: result.finishedAt,
                     diagnosticCode: "openvaf.output.missing",
@@ -200,8 +233,8 @@ public struct CommandLineOpenVAFCompiler: OpenVAFCompiler {
                 command: command,
                 installationMetadata: installationMetadata,
                 exitCode: result.exitCode,
-                standardOutput: result.standardOutput,
-                standardError: result.standardError,
+                standardOutput: result.standardOutputData,
+                standardError: result.standardErrorData,
                 startedAt: result.startedAt,
                 finishedAt: result.finishedAt
             )
@@ -222,8 +255,8 @@ public struct CommandLineOpenVAFCompiler: OpenVAFCompiler {
                 command: command,
                 installationMetadata: installationMetadata,
                 exitCode: nil,
-                standardOutput: "",
-                standardError: error.localizedDescription,
+                standardOutput: Data(),
+                standardError: Data(error.localizedDescription.utf8),
                 startedAt: compileRequestedAt,
                 finishedAt: finishedAt,
                 diagnosticCode: "openvaf.compilation.unexpected-failure",
@@ -290,6 +323,10 @@ public struct CommandLineOpenVAFCompiler: OpenVAFCompiler {
     }
 
     private func validateConfiguration(for use: ConfigurationUse) throws(OpenVAFError) {
+        guard configuration.maximumOutputByteCount > 0, configuration.maximumOutputByteCount <= UInt64(Int.max) else {
+            throw .invalidConfiguration(field: "maximumOutputByteCount", message: "Must be positive and representable as Int")
+        }
+        try validatePositiveDuration(configuration.cleanupTimeout, field: "cleanupTimeout")
         try validateExecutableConfiguration(configuration.executable)
         if let processEnvironment = configuration.processEnvironment {
             try validateProcessEnvironment(processEnvironment)
@@ -1215,8 +1252,10 @@ public struct CommandLineOpenVAFCompiler: OpenVAFCompiler {
     private func availableInstallation(
         matching executableURL: URL,
         environment: [String: String]
-    ) async -> InstallationMetadata? {
+    ) async throws(OpenVAFError) -> InstallationMetadata {
         let command = OpenVAFProcessCommand(
+            maximumOutputByteCount: configuration.maximumOutputByteCount,
+            cleanupTimeout: configuration.cleanupTimeout,
             executableURL: executableURL,
             arguments: ["--version"],
             environment: environment,
@@ -1227,24 +1266,32 @@ public struct CommandLineOpenVAFCompiler: OpenVAFCompiler {
         )
 
         for _ in 0..<Self.maximumInstallationQueryAttempts {
-            let cacheSnapshot = installationCache.snapshot(for: executableURL)
-            if let cacheSnapshot,
-               let installation = installationCache.installation(for: cacheSnapshot) {
+            guard let cacheSnapshot = installationCache.snapshot(for: executableURL) else {
+                throw .unverifiedInstallation(path: executableURL.path, message: "Executable digest is unavailable")
+            }
+            if let installation = installationCache.installation(for: cacheSnapshot), installation.version != nil {
                 return InstallationMetadata(installation: installation, cacheSnapshot: cacheSnapshot)
             }
 
             switch await queryInstallation(command: command, cacheSnapshot: cacheSnapshot) {
             case .available(let metadata)
                 where metadata.installation.executableURL.standardizedFileURL == executableURL.standardizedFileURL:
+                guard metadata.installation.version != nil else {
+                    throw .unverifiedInstallation(path: executableURL.path, message: "No recognized OpenVAF version")
+                }
                 return metadata
-            case .available, .unavailable:
-                return nil
+            case .unavailable(.processFailed(let failure)):
+                throw .processFailed(failure, report: nil, evidenceFailure: nil)
+            case .unavailable(let reason):
+                throw .unverifiedInstallation(path: executableURL.path, message: "Version query refused: \(reason)")
+            case .available:
+                throw .unverifiedInstallation(path: executableURL.path, message: "Version query did not identify this executable")
             case .unstable:
                 continue
             }
         }
 
-        return nil
+        throw .identityChanged(path: executableURL.path)
     }
 
     private func cleanupFailedWorkingDirectory(_ url: URL) {
@@ -1328,8 +1375,8 @@ public struct CommandLineOpenVAFCompiler: OpenVAFCompiler {
         command: OpenVAFProcessCommand,
         installationMetadata: InstallationMetadata?,
         exitCode: Int32,
-        standardOutput: String,
-        standardError: String,
+        standardOutput: Data,
+        standardError: Data,
         startedAt: Date,
         finishedAt: Date
     ) throws(OpenVAFError) -> OpenVAFCompilationResult {
@@ -1355,6 +1402,7 @@ public struct CommandLineOpenVAFCompiler: OpenVAFCompiler {
                 provenance: try executionProvenance(
                     command: command,
                     version: version,
+                    executableSHA256: installationMetadata?.cacheSnapshot?.digestHex,
                     artifactBindings: artifactBindings,
                     startedAt: startedAt,
                     finishedAt: finishedAt
@@ -1378,8 +1426,8 @@ public struct CommandLineOpenVAFCompiler: OpenVAFCompiler {
         command: OpenVAFProcessCommand,
         installationMetadata: InstallationMetadata?,
         exitCode: Int32?,
-        standardOutput: String,
-        standardError: String,
+        standardOutput: Data,
+        standardError: Data,
         startedAt: Date,
         finishedAt: Date,
         diagnosticCode: String,
@@ -1409,6 +1457,7 @@ public struct CommandLineOpenVAFCompiler: OpenVAFCompiler {
                 provenance: try executionProvenance(
                     command: command,
                     version: version,
+                    executableSHA256: installationMetadata?.cacheSnapshot?.digestHex,
                     artifactBindings: artifactBindings,
                     startedAt: startedAt,
                     finishedAt: finishedAt
@@ -1429,8 +1478,8 @@ public struct CommandLineOpenVAFCompiler: OpenVAFCompiler {
 
     private func compilationArtifactBindings(
         prepared: PreparedSource,
-        standardOutput: String,
-        standardError: String,
+        standardOutput: Data,
+        standardError: Data,
         includeOutput: Bool
     ) throws -> [OpenVAFArtifactBinding] {
         let sourceRole = try ArtifactRole(validatingRawValue: "source-input")
@@ -1440,6 +1489,10 @@ public struct CommandLineOpenVAFCompiler: OpenVAFCompiler {
         var artifactBindings: [OpenVAFArtifactBinding] = []
 
         for input in prepared.inputFiles {
+            guard try sha256HexDigest(of: input.stagedURL) == input.sha256 else {
+                throw OpenVAFError.fileSystemFailure(operation: "verify staged input", path: input.stagedURL.path,
+                    message: "Staged input changed; retained bytes cannot be bound to the original digest")
+            }
             let snapshotData = try Data(contentsOf: input.stagedURL)
             let snapshotDigest = try ContentDigest(algorithm: .sha256, hexadecimalValue: input.sha256)
             let sourceReference = try ArtifactReference(
@@ -1489,15 +1542,15 @@ public struct CommandLineOpenVAFCompiler: OpenVAFCompiler {
     }
 
     private func logArtifactBindings(
-        standardOutput: String,
-        standardError: String,
+        standardOutput: Data,
+        standardError: Data,
         directory: URL,
         role: ArtifactRole
     ) throws -> [OpenVAFArtifactBinding] {
         let standardOutputURL = directory.appendingPathComponent("openvaf.stdout.log")
         let standardErrorURL = directory.appendingPathComponent("openvaf.stderr.log")
-        try Data(standardOutput.utf8).write(to: standardOutputURL, options: .atomic)
-        try Data(standardError.utf8).write(to: standardErrorURL, options: .atomic)
+        try standardOutput.write(to: standardOutputURL, options: .atomic)
+        try standardError.write(to: standardErrorURL, options: .atomic)
         return [
             try artifactBinding(
                 at: standardOutputURL,
@@ -1535,17 +1588,19 @@ public struct CommandLineOpenVAFCompiler: OpenVAFCompiler {
         )
     }
 
-    private func producerIdentity(version: String?) throws -> ProducerIdentity {
+    private func producerIdentity(version: String?, executableSHA256: String?) throws -> ProducerIdentity {
         try ProducerIdentity(
             kind: .tool,
             identifier: "openvaf",
-            version: version ?? "unknown"
+            version: version ?? "unknown",
+            build: executableSHA256
         )
     }
 
     private func executionProvenance(
         command: OpenVAFProcessCommand,
         version: String?,
+        executableSHA256: String?,
         artifactBindings: [OpenVAFArtifactBinding],
         startedAt: Date,
         finishedAt: Date
@@ -1557,7 +1612,7 @@ public struct CommandLineOpenVAFCompiler: OpenVAFCompiler {
             )
         )
         return try ExecutionProvenance(
-            producer: producerIdentity(version: version),
+            producer: producerIdentity(version: version, executableSHA256: executableSHA256),
             inputs: artifactBindings
                 .filter { $0.descriptor.role == .input }
                 .map(\.reference),
@@ -1579,7 +1634,11 @@ public struct CommandLineOpenVAFCompiler: OpenVAFCompiler {
 
     private var platformIdentifier: String {
         let version = ProcessInfo.processInfo.operatingSystemVersion
+        #if os(Linux)
+        return "linux-\(version.majorVersion).\(version.minorVersion).\(version.patchVersion)"
+        #else
         return "macos-\(version.majorVersion).\(version.minorVersion).\(version.patchVersion)"
+        #endif
     }
 
     private var architectureIdentifier: String {
@@ -1600,14 +1659,30 @@ public struct CommandLineOpenVAFCompiler: OpenVAFCompiler {
         fallbackStartedAt: Date
     ) throws(OpenVAFError) -> OpenVAFError {
         switch error {
+        case .executionFailed(let failure, let startedAt, let finishedAt):
+            guard failure.cleanupHandle == nil else {
+                return .processFailed(failure, report: nil,
+                    evidenceFailure: "Cleanup is pending; compilation report bindings are deferred")
+            }
+            do {
+                let report = try compilationFailure(prepared: prepared, command: command,
+                    installationMetadata: installationMetadata, exitCode: nil,
+                    standardOutput: failure.standardOutputData, standardError: failure.standardErrorData,
+                    startedAt: startedAt, finishedAt: finishedAt,
+                    diagnosticCode: "openvaf.compilation.process-failed",
+                    diagnosticSummary: "OpenVAF process failed: \(failure.cause).")
+                return .processFailed(failure, report: report, evidenceFailure: nil)
+            } catch {
+                return .processFailed(failure, report: nil, evidenceFailure: error.localizedDescription)
+            }
         case .launchFailed(let executablePath, let message):
             return .compilationLaunchFailed(try compilationFailure(
                 prepared: prepared,
                 command: command,
                 installationMetadata: installationMetadata,
                 exitCode: nil,
-                standardOutput: "",
-                standardError: message,
+                standardOutput: Data(),
+                standardError: Data(message.utf8),
                 startedAt: fallbackStartedAt,
                 finishedAt: Date(),
                 diagnosticCode: "openvaf.compilation.launch-failed",
@@ -1619,8 +1694,8 @@ public struct CommandLineOpenVAFCompiler: OpenVAFCompiler {
                 command: command,
                 installationMetadata: installationMetadata,
                 exitCode: nil,
-                standardOutput: standardOutput,
-                standardError: standardError,
+                standardOutput: Data(standardOutput.utf8),
+                standardError: Data(standardError.utf8),
                 startedAt: startedAt,
                 finishedAt: finishedAt,
                 diagnosticCode: "openvaf.compilation.timed-out",
@@ -1632,8 +1707,8 @@ public struct CommandLineOpenVAFCompiler: OpenVAFCompiler {
                 command: command,
                 installationMetadata: installationMetadata,
                 exitCode: nil,
-                standardOutput: standardOutput,
-                standardError: standardError,
+                standardOutput: Data(standardOutput.utf8),
+                standardError: Data(standardError.utf8),
                 startedAt: startedAt,
                 finishedAt: finishedAt,
                 diagnosticCode: "openvaf.compilation.cancelled",
@@ -1643,12 +1718,7 @@ public struct CommandLineOpenVAFCompiler: OpenVAFCompiler {
     }
 
     private func openVAFVersion(from metadata: InstallationMetadata?) -> String? {
-        guard let metadata else { return nil }
-        guard let cacheSnapshot = metadata.cacheSnapshot else { return nil }
-        guard installationCache.isStable(cacheSnapshot, for: metadata.installation.executableURL) else {
-            return nil
-        }
-        return metadata.installation.version
+        metadata?.installation.version
     }
 
     private func unavailableReason(from error: OpenVAFError) -> OpenVAFUnavailableReason {
@@ -1676,7 +1746,8 @@ public struct CommandLineOpenVAFCompiler: OpenVAFCompiler {
                 standardOutput: standardOutput,
                 standardError: standardError
             )
-        case .invalidOutputFileName,
+        case .processFailed(let failure, _, _): return .processFailed(failure)
+        case .identityChanged, .inputChanged, .unverifiedInstallation, .invalidOutputFileName,
                 .fileSystemFailure,
                 .compilationTimedOut,
                 .compilationCancelled,
@@ -1689,6 +1760,7 @@ public struct CommandLineOpenVAFCompiler: OpenVAFCompiler {
 
     private func unavailableReason(from error: OpenVAFProcessError) -> OpenVAFUnavailableReason {
         switch error {
+        case .executionFailed(let failure, _, _): return .processFailed(failure)
         case .launchFailed(let executablePath, let message):
             return .launchFailed(executablePath: executablePath, message: message)
         case .timedOut(let executablePath, let timeout, let standardOutput, let standardError, _, _):

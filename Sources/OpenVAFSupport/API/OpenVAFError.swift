@@ -1,7 +1,12 @@
 import Foundation
+import SignoffToolSupport
 
 /// Typed errors emitted by OpenVAFSupport.
 public enum OpenVAFError: Error, Sendable, Equatable {
+    case identityChanged(path: String, report: OpenVAFCompilationFailure? = nil)
+    case inputChanged(path: String, standardOutputData: Data, standardErrorData: Data)
+    case unverifiedInstallation(path: String, message: String)
+    case processFailed(TimedProcessFailure, report: OpenVAFCompilationFailure?, evidenceFailure: String?)
     case invalidConfiguration(field: String, message: String)
     case executableNotFound(name: String, searchedPaths: [String])
     case invalidExecutableName(String, message: String)
@@ -21,6 +26,11 @@ public enum OpenVAFError: Error, Sendable, Equatable {
 extension OpenVAFError: LocalizedError {
     public var errorDescription: String? {
         switch self {
+        case .identityChanged(let path, _): return "OpenVAF execution identity changed: \(path)"
+        case .inputChanged(let path, _, _): return "Staged OpenVAF input changed: \(path)"
+        case .unverifiedInstallation(let path, let message): return "Unverified OpenVAF installation at \(path): \(message)"
+        case .processFailed(let failure, _, let evidenceFailure):
+            return "OpenVAF process failed: \(failure.cause)" + (evidenceFailure.map { "; evidence: \($0)" } ?? "")
         case .invalidConfiguration(let field, let message):
             return "Invalid OpenVAF configuration for \(field): \(message)"
         case .executableNotFound(let name, let searchedPaths):
