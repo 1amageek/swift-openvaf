@@ -6,7 +6,7 @@
   },
   "patch": {
     "path": "full-residuals.patch",
-    "sha256": "25c2e2392afb211ca727cdfa1409d6ad42f8de4d3198ec0ec277c0870346eb88"
+    "sha256": "543243ca7cae5357d62108d0c34d3d0d3e5b7e635fe5125ca38fbd444acc2eb3"
   },
   "profile": {
     "argument": "--full-residuals",
@@ -38,6 +38,12 @@
     "regression": {
       "package": "sim_back",
       "testFilter": "precision::tests"
+    },
+    "analysisRegression": {
+      "package": "osdi",
+      "testFilter": "precision::tests::analysis_fact_preserves_integer_arithmetic_and_condition_consumers",
+      "features": "llvm22",
+      "libraryOnly": true
     }
   }
 }

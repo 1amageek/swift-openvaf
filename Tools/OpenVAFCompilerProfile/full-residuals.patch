@@ -375,10 +375,10 @@ index 7cf7514..dfcbc24 100644
      db: &CompilationDB,
 diff --git a/openvaf/osdi/src/precision.rs b/openvaf/osdi/src/precision.rs
 new file mode 100644
-index 0000000..bb63287
+index 0000000..47c0532
 --- /dev/null
 +++ b/openvaf/osdi/src/precision.rs
-@@ -0,0 +1,380 @@
+@@ -0,0 +1,450 @@
 +//! Independent, pointer-free source precision program serialization.
 +use std::collections::{HashMap, HashSet};
 +use hir::{CompilationDB, Parameter, Type};
@@ -547,7 +547,7 @@ index 0000000..bb63287
 +                    match op { 1|4|5|6|8|19|34..=43=>2, 2|9|10|49..=64=>3,
 +                        3|7|11|13..=18|20..=33|44..=48|65..=67=>1,
 +                        71=>match &function.dfg.insts[inst] {
-+                            InstructionData::Call{func_ref,..}=>match interner.callbacks[*func_ref] { CallBackKind::Analysis=>3, _=>1 }, _=>0 },
++                            InstructionData::Call{func_ref,..}=>match interner.callbacks[*func_ref] { CallBackKind::Analysis=>2, _=>1 }, _=>0 },
 +                        _=>0 }
 +                }, ValueDef::Invalid=>0,
 +            };
@@ -655,7 +655,13 @@ index 0000000..bb63287
 +                    _=>return Err("precision: dynamic system fact name unsupported".into()),
 +                };
 +                let (offset,len)=self.tables.string(name);
-+                if matches!(callback,CallBackKind::Analysis) {self.tables.input(function_id,dst,9,offset,len);}
++                if matches!(callback,CallBackKind::Analysis) {
++                    // The fact is Boolean; upstream analysis() returns I32, used
++                    // by original IBCAST conditions and IFCAST arithmetic.
++                    let fact=self.tables.register(3);
++                    self.tables.input(function_id,fact,9,offset,len);
++                    self.tables.instructions.extend(words(&[8,dst,fact,NONE,NONE,0]));
++                }
 +                else if args.len()==1 {self.tables.input(function_id,dst,8,offset,len);}
 +                else {
 +                    let condition=self.tables.register(3);
@@ -758,6 +764,70 @@ index 0000000..bb63287
 +    }
 +    cx.export_array("OSDI_PRECISION_V1",record,&records,true,false);
 +    cx.export_val("OSDI_PRECISION_V1_COUNT",cx.ty_int(),cx.const_unsigned_int(records.len() as u32),true);
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use hir::diagnostics::ConsoleSink;
++
++    fn records(bytes: &[u8], width: usize) -> Vec<Vec<u32>> {
++        bytes.chunks_exact(width * 4).map(|record| record.chunks_exact(4)
++            .map(|word|u32::from_le_bytes(word.try_into().unwrap())).collect()).collect()
++    }
++
++    #[test]
++    fn analysis_fact_preserves_integer_arithmetic_and_condition_consumers() {
++        let db=CompilationDB::new_virtual(r#"
++            `include "disciplines.vams"
++            module precision_analysis(inout p);
++            electrical p;
++            analog I(p)<+(analysis("ic") ? 2.0 : 3.0)+4.0*analysis("ic");
++            endmodule
++        "#).unwrap();
++        let module=sim_back::collect_modules(&db,false,&mut ConsoleSink::new(&db)).unwrap().remove(0);
++        let mut literals=Rodeo::new();
++        let precise=PrecisionModule::new(&db,&module,&mut literals);
++        let mut serializer=Serializer { tables:Tables::default(),db:&db,literals:&literals,
++            parameter_ids:HashMap::new(),raw_nodes:HashMap::new(),model_roots:HashMap::new(),
++            instance_roots:HashMap::new(),builtin_parameters:HashMap::new() };
++        serializer.builtin_parameters.insert(hir::ParamSysFun::mfactor,0);
++        for (index,&node) in precise.dae.unknowns.iter_enumerated() {
++            serializer.raw_nodes.insert(node,index.into());
++        }
++        let roots:Vec<_>=precise.dae.residual.iter_enumerated()
++            .map(|(index,r)|(1,r.resist,index.into(),NONE)).collect();
++        serializer.function(3,&precise.evaluate,&roots).unwrap();
++        let types=records(&serializer.tables.registers,2);
++        let instructions=records(&serializer.tables.instructions,6);
++        let inputs=records(&serializer.tables.inputs,6);
++        assert!(inputs.iter().any(|input|input[2]==9));
++        for input in inputs.iter().filter(|input|input[2]==9) {
++            assert_eq!(types[input[1] as usize][0],3,"analysis fact must remain Boolean");
++        }
++        let mut integer_condition=false;
++        let mut integer_arithmetic=false;
++        for instruction in instructions {
++            match instruction[0] {
++                9 => { // IBCAST consumes the source callback's I32 result.
++                    assert_eq!(types[instruction[2] as usize][0],2,"source analysis condition lost I32");
++                    assert_eq!(types[instruction[1] as usize][0],3);
++                    integer_condition=true;
++                }
++                7 => { // IFCAST consumes the same source I32 type in arithmetic.
++                    assert_eq!(types[instruction[2] as usize][0],2,"source analysis arithmetic lost I32");
++                    assert_eq!(types[instruction[1] as usize][0],1);
++                    integer_arithmetic=true;
++                }
++                8 => {
++                    assert_eq!(types[instruction[2] as usize][0],3);
++                    assert_eq!(types[instruction[1] as usize][0],2);
++                }
++                _=>{}
++            }
++        }
++        assert!(integer_condition && integer_arithmetic);
++    }
 +}
 diff --git a/openvaf/osdi/tests/data_tests.rs b/openvaf/osdi/tests/data_tests.rs
 index 513e5c3..039e1c9 100644

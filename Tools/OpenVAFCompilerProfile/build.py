@@ -238,6 +238,15 @@ def main():
             counts=[int(n) for n in re.findall(r'test result: ok\. (\d+) passed;',Path(test['stdout']).read_text())]
             require(counts and sum(counts)>0,'Precision compiler regression executed no tests')
 
+        if 'precision' in profile and 'analysisRegression' in profile['precision']:
+            regression=profile['precision']['analysisRegression']
+            test=bounded(['cargo','test','--release','-p',regression['package'],'--features',regression['features'],
+                          '--lib',regression['testFilter'],'--locked'],source,environment,output,'analysis-type-test',args.test_timeout_seconds,minimum_free)
+            receipt['results'].append(test)
+            require(test['exitCode']==0 and test['refusal'] is None,'Analysis fact type regression failed')
+            counts=[int(n) for n in re.findall(r'test result: ok\. (\d+) passed;',Path(test['stdout']).read_text())]
+            require(counts and sum(counts)>0,'Analysis fact regression executed no tests')
+
         after = source_snapshot(source)
         (output/'source-after.json').write_text(json.dumps(after,indent=2)+'\n')
         receipt['sourceUnchanged'] = before==after
