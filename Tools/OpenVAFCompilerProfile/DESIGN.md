@@ -76,3 +76,44 @@ independent OSDI observer and all active-coordinate finite differences. The defa
 profile is also executed to demonstrate that its existing specialization remains.
 Changing the pinned source or patch invalidates compiler/artifact and dependent
 numerical receipts; it does not authorize silent model changes or relaxed checks.
+
+## Source-Faithful Precision Extension
+
+The opt-in precision profile emits the independent versioned program defined by
+[CompilerPrecision](../../../swift-osdi/Sources/COSDI/CompilerPrecision/DESIGN.md).
+That child design owns the program/setup schema, root axes and numerical boundary.
+This profile owns the precise compiler tap, unoptimized model/instance defaults,
+original DAE automatic differentiation, optional image export and reproducible
+source/compiler/artifact identities. Ordinary OSDI compilation remains unchanged.
+
+The precision lowering expands limexp's compound cutoff and vt's compound ratio
+into explicit MIR arithmetic. It bypasses f64 arithmetic optimization and native
+initialization cache splitting. Setup roots are resolved given/default phi values,
+not the native setup's conditional default-store values. Existing CFG-only
+simplification remains permitted. Model setup resolves instance defaults; instance
+setup applies explicit instance override, then model-supplied value, then the
+original default expression in the instance context.
+
+Focused compiler tests must distinguish compound f64 folding from retained
+instructions, preserve nonzero nonlinear low-coordinate residuals, validate
+parameter/default/given precedence and inspect actual exported program roots.
+All four unchanged official models require exact program opcode inventories and
+precision-aware independent qualification before success is claimed. Cold Rust
+builds are separately admitted with bounded time, jobs and free-storage monitoring.
+
+When `--precision-v1` is selected, the ordinary OSDI side of that newly identified
+image also constructs its DAE from the same pre-fold topology. Native f64
+optimization and cache lowering happen only after the unknown-coordinate axes
+are fixed. Both precision lanes apply the existing upstream operating-point
+value/control taint classifier before arithmetic optimization: only preparation-only
+collapse hints and implicit-collapse metadata survive. Dynamic voltage/time/analysis
+guards cannot become static collapse through later f64 simplification. Emitted
+roots include native auxiliary-current collapse implications. Extra auxiliary coordinates remain visible and are qualified with the
+new artifact; they are never inferred zero to match a legacy image. Flag-off
+compilation keeps its existing constructor and topology behavior.
+
+[inspect_precision.py](inspect_precision.py) extracts bounded program bytes from
+an exact SHA-256-identified trusted image, validates the envelope and retains
+program hashes, table geometry and actual opcode inventory. This is structural
+artifact evidence; numeric evaluation and independent residual replay own
+behavioral qualification.

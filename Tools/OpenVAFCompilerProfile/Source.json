@@ -6,7 +6,7 @@
   },
   "patch": {
     "path": "full-residuals.patch",
-    "sha256": "659b57c48707483af22ea10d6e96503149dda7dca061edf3250df8267c7d9685"
+    "sha256": "25c2e2392afb211ca727cdfa1409d6ad42f8de4d3198ec0ec277c0870346eb88"
   },
   "profile": {
     "argument": "--full-residuals",
@@ -24,5 +24,20 @@
     "package": "sim_back",
     "testFilter": "topology::test::full_residuals_preserve_internal_small_signal_contributions",
     "cliSmokeArgument": "--full-residuals"
+  },
+  "precision": {
+    "argument": "--precision-v1",
+    "semanticProfile": {
+      "path": "PrecisionSemantics.json",
+      "sha256": "a85f38191b22ccf3b084f0892ee0fa51752d37f0defa6b62dee929935be35104"
+    },
+    "programHeader": {
+      "path": "../../../swift-osdi/Sources/COSDI/include/OSDICompilerPrecision.h",
+      "sha256": "ece6c3690485f8fa103651f99522f8b6a512dc42142149a32356fcfcd54ad92d"
+    },
+    "regression": {
+      "package": "sim_back",
+      "testFilter": "precision::tests"
+    }
   }
 }

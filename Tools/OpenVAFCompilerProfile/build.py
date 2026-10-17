@@ -210,16 +210,34 @@ def main():
         receipt['results'].append(help_result)
         require(help_result['exitCode']==0 and help_result['refusal'] is None, 'Compiler help invocation failed')
         require(profile['profile']['argument'] in Path(help_result['stdout']).read_text(), 'Built binary lacks the patched profile argument')
+        if 'precision' in profile:
+            precise=profile['precision']
+            semantic=PROFILE/precise['semanticProfile']['path']
+            precision_header=(PROFILE/precise['programHeader']['path']).resolve()
+            require(sha256(semantic)==precise['semanticProfile']['sha256'],'Precision semantic profile identity mismatch')
+            require(sha256(precision_header)==precise['programHeader']['sha256'],'Precision program header identity mismatch')
+            require(precise['argument'] in Path(help_result['stdout']).read_text(),'Built compiler lacks precision profile argument')
+            receipt['precisionSemanticProfileSHA256']=sha256(semantic)
+            receipt['precisionProgramHeaderSHA256']=sha256(precision_header)
+
         products = output/'products';products.mkdir()
         retained = products/build['binary'];shutil.copy2(binary,retained)
         receipt['compiler']={'path':str(retained),'sha256':sha256(retained),'bytes':retained.stat().st_size,
                              'linkedLibraries':observe(['/usr/bin/otool','-L',str(retained)],source)}
-        test = bounded(['cargo','test','-p',profile['regression']['package'],profile['regression']['testFilter'],'--locked'],source,environment,output,'focused-test',args.test_timeout_seconds,minimum_free)
+        test = bounded(['cargo','test','--release','-p',profile['regression']['package'],profile['regression']['testFilter'],'--locked'],source,environment,output,'focused-test',args.test_timeout_seconds,minimum_free)
         receipt['results'].append(test)
         require(test['exitCode']==0 and test['refusal'] is None, 'Focused upstream regression failed')
         test_log = Path(test['stdout']).read_text()
         counts = [int(n) for n in re.findall(r'test result: ok\. (\d+) passed;',test_log)]
         require(counts and sum(counts)>0, 'Focused upstream regression executed no tests')
+        if 'precision' in profile:
+            regression=profile['precision']['regression']
+            test=bounded(['cargo','test','--release','-p',regression['package'],regression['testFilter'],'--locked'],source,environment,output,'precision-tests',args.test_timeout_seconds,minimum_free)
+            receipt['results'].append(test)
+            require(test['exitCode']==0 and test['refusal'] is None,'Precision compiler regression failed')
+            counts=[int(n) for n in re.findall(r'test result: ok\. (\d+) passed;',Path(test['stdout']).read_text())]
+            require(counts and sum(counts)>0,'Precision compiler regression executed no tests')
+
         after = source_snapshot(source)
         (output/'source-after.json').write_text(json.dumps(after,indent=2)+'\n')
         receipt['sourceUnchanged'] = before==after
