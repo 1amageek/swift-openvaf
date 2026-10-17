@@ -1,0 +1,295 @@
+diff --git a/melange/core/src/veriloga.rs b/melange/core/src/veriloga.rs
+index c679dce..e1ebeb4 100644
+--- a/melange/core/src/veriloga.rs
++++ b/melange/core/src/veriloga.rs
+@@ -74,6 +74,7 @@ pub fn compile_va(path: &Utf8Path, opts: &Opts) -> Result<Vec<Box<dyn DeviceImpl
+             .context("openvaf does currently not support this hardware/os")?,
+         target_cpu: "native".to_owned(),
+         dry_run: false,
++        full_residuals: false,
+         dump_mir: false,
+         dump_unopt_mir: false,
+         dump_ir: false,
+diff --git a/openvaf/openvaf-driver/src/cli_def.rs b/openvaf/openvaf-driver/src/cli_def.rs
+index 88d98d4..2b89de9 100644
+--- a/openvaf/openvaf-driver/src/cli_def.rs
++++ b/openvaf/openvaf-driver/src/cli_def.rs
+@@ -26,6 +26,7 @@ pub fn main_command() -> Command {
+             output(),
+             batchmode(),
+             dry_run(),
++            full_residuals(),
+             dump_mir(),
+             dump_unopt_mir(),
+             dump_ir(),
+@@ -49,6 +50,7 @@ pub fn main_command() -> Command {
+ pub const INTERFACE: &str = "interface";
+ pub const BATCHMODE: &str = "batchmode";
+ pub const DRYRUN: &str = "dry-run";
++pub const FULL_RESIDUALS: &str = "full-residuals";
+ pub const DUMPMIR: &str = "dump-mir";
+ pub const DUMPUNOPTMIR: &str = "dump-unopt-mir";
+ pub const DUMPIR: &str = "dump-ir";
+@@ -95,6 +97,11 @@ fn dry_run() -> Arg {
+         .long_help("Run compilation without producing any output.\nUsed for testing.")
+ }
+ 
++fn full_residuals() -> Arg {
++    flag(FULL_RESIDUALS, FULL_RESIDUALS)
++        .help("Preserve full residuals and derivatives for internal small-signal coordinates.")
++}
++
+ fn dump_mir() -> Arg {
+     flag(DUMPMIR, "dump-mir")
+         .help("Dump MIR during compilation.")
+diff --git a/openvaf/openvaf-driver/src/cli_process.rs b/openvaf/openvaf-driver/src/cli_process.rs
+index b617b3f..44e4140 100644
+--- a/openvaf/openvaf-driver/src/cli_process.rs
++++ b/openvaf/openvaf-driver/src/cli_process.rs
+@@ -11,8 +11,8 @@ use termcolor::{Color, ColorChoice, ColorSpec, WriteColor};
+ 
+ use crate::cli_def::{
+     ALLOW, BATCHMODE, CACHE_DIR, CODEGEN, DEFINE, DENY, DRYRUN, DUMPIR, DUMPMIR, DUMPUNOPTIR,
+-    DUMPUNOPTMIR, INCLUDE, INPUT, LINTS, OPT_LVL, OUTPUT, SUPPORTED_TARGETS, TARGET, TARGET_CPU,
+-    WARN,
++    DUMPUNOPTMIR, FULL_RESIDUALS, INCLUDE, INPUT, LINTS, OPT_LVL, OUTPUT, SUPPORTED_TARGETS,
++    TARGET, TARGET_CPU, WARN,
+ };
+ use crate::{CompilationDestination, Opts};
+ 
+@@ -122,6 +122,7 @@ pub fn matches_to_opts(matches: ArgMatches) -> Result<Opts> {
+         dump_ir: matches.get_flag(DUMPIR),
+         dump_unopt_ir: matches.get_flag(DUMPUNOPTIR),
+         dry_run: matches.get_flag(DRYRUN),
++        full_residuals: matches.get_flag(FULL_RESIDUALS),
+     })
+ }
+ 
+diff --git a/openvaf/openvaf-driver/tests/cli.rs b/openvaf/openvaf-driver/tests/cli.rs
+index 61a0dc2..e6ab1f1 100644
+--- a/openvaf/openvaf-driver/tests/cli.rs
++++ b/openvaf/openvaf-driver/tests/cli.rs
+@@ -57,6 +57,7 @@ harness! {
+              // "--dump-json",
+              "--supported-targets",
+              "--batch",
++             "--full-residuals",
+              "--batch --cache-dir sourcegen",
+              "-O 0",
+              "-O 1",
+diff --git a/openvaf/openvaf/src/cache.rs b/openvaf/openvaf/src/cache.rs
+index c838985..0204d54 100644
+--- a/openvaf/openvaf/src/cache.rs
++++ b/openvaf/openvaf/src/cache.rs
+@@ -51,5 +51,9 @@ fn hash(db: &CompilationDB, defines: &[String]) -> md5::Digest {
+ pub fn file_name(db: &CompilationDB, opts: &Opts) -> String {
+     let hash = u128::from_ne_bytes(*hash(db, &opts.defines));
+     let hash = base_n::encode(hash, base_n::CASE_INSENSITIVE);
+-    format!("{}.osdi", hash)
++    if opts.full_residuals {
++        format!("{}.full-residuals.osdi", hash)
++    } else {
++        format!("{}.osdi", hash)
++    }
+ }
+diff --git a/openvaf/openvaf/src/lib.rs b/openvaf/openvaf/src/lib.rs
+index 34f4583..43729e9 100644
+--- a/openvaf/openvaf/src/lib.rs
++++ b/openvaf/openvaf/src/lib.rs
+@@ -48,6 +48,7 @@ pub enum CompilationTermination {
+ #[derive(Debug, Clone)]
+ pub struct Opts {
+     pub dry_run: bool,
++    pub full_residuals: bool,
+     pub defines: Vec<String>,
+     pub codegen_opts: Vec<String>,
+     pub lints: Vec<(String, LintLevel)>,
+@@ -213,6 +214,7 @@ pub fn compile(opts: &Opts) -> Result<CompilationTermination> {
+         opts.dump_unopt_mir,
+         opts.dump_ir,
+         opts.dump_unopt_ir,
++        opts.full_residuals,
+     );
+ 
+     // Dump natures, disciplines, and their attributes
+diff --git a/openvaf/openvaf/tests/integration.rs b/openvaf/openvaf/tests/integration.rs
+index 1d67e87..64f6e4d 100644
+--- a/openvaf/openvaf/tests/integration.rs
++++ b/openvaf/openvaf/tests/integration.rs
+@@ -31,6 +31,7 @@ fn compile_and_load(root_file: &Utf8Path) -> &'static OsdiDescriptor {
+         ),
+         target_cpu: "native".to_owned(),
+         dry_run: false,
++        full_residuals: false,
+         dump_mir: false,
+         dump_unopt_mir: false,
+         dump_ir: false,
+diff --git a/openvaf/osdi/src/lib.rs b/openvaf/osdi/src/lib.rs
+index 80ac86e..fec9b20 100644
+--- a/openvaf/osdi/src/lib.rs
++++ b/openvaf/osdi/src/lib.rs
+@@ -82,6 +82,7 @@ pub fn compile<'a>(
+     dump_unopt_mir: bool,
+     dump_ir: bool,
+     dump_unopt_ir: bool,
++    full_residuals: bool,
+ ) -> (Vec<Utf8PathBuf>, Vec<CompiledModule<'a>>, Rodeo) {
+     initialize_llvm();
+     let mut literals = Rodeo::new();
+@@ -90,7 +91,14 @@ pub fn compile<'a>(
+     let modules: Vec<_> = modules
+         .iter()
+         .map(|module| {
+-            let mir = CompiledModule::new(db, module, &mut literals, dump_unopt_mir, dump_mir);
++            let mir = CompiledModule::new(
++                db,
++                module,
++                &mut literals,
++                dump_unopt_mir,
++                dump_mir,
++                full_residuals,
++            );
+             for cb in mir.intern.callbacks.iter() {
+                 if let CallBackKind::BuiltinLimit { name, num_args } = *cb {
+                     lim_table.ensure(OsdiLimFunction { name, num_args: num_args - 2 });
+diff --git a/openvaf/osdi/tests/data_tests.rs b/openvaf/osdi/tests/data_tests.rs
+index 513e5c3..302cf97 100644
+--- a/openvaf/osdi/tests/data_tests.rs
++++ b/openvaf/osdi/tests/data_tests.rs
+@@ -32,6 +32,7 @@ fn test_compile(root_file: &Path) {
+         false,
+         false,
+         false,
++        false,
+     );
+ }
+ 
+diff --git a/openvaf/sim_back/src/dae/tests.rs b/openvaf/sim_back/src/dae/tests.rs
+index 8e2dd61..69285ee 100644
+--- a/openvaf/sim_back/src/dae/tests.rs
++++ b/openvaf/sim_back/src/dae/tests.rs
+@@ -19,7 +19,7 @@ fn run_test(src: &str) {
+     context.compute_outputs(true);
+     context.compute_cfg();
+     context.optimize(OptimiziationStage::Initial);
+-    let topology = topology::Topology::new(&mut context);
++    let topology = topology::Topology::new(&mut context, false);
+     let mut dae_system = DaeSystem::new(&mut context, topology);
+     context.compute_cfg();
+     context.optimize(OptimiziationStage::Final);
+diff --git a/openvaf/sim_back/src/init/tests.rs b/openvaf/sim_back/src/init/tests.rs
+index e54a202..1b9b8b7 100644
+--- a/openvaf/sim_back/src/init/tests.rs
++++ b/openvaf/sim_back/src/init/tests.rs
+@@ -21,7 +21,7 @@ fn run_test(src: &str) {
+     cx.compute_cfg();
+     cx.optimize(OptimiziationStage::Initial);
+ 
+-    let topology = Topology::new(&mut cx);
++    let topology = Topology::new(&mut cx, false);
+     let mut dae_system = DaeSystem::new(&mut cx, topology);
+ 
+     cx.compute_cfg();
+diff --git a/openvaf/sim_back/src/lib.rs b/openvaf/sim_back/src/lib.rs
+index 6f67c3b..d1836b3 100644
+--- a/openvaf/sim_back/src/lib.rs
++++ b/openvaf/sim_back/src/lib.rs
+@@ -159,6 +159,7 @@ impl<'a> CompiledModule<'a> {
+         literals: &mut Rodeo,
+         dump_unopt_mir: bool,
+         dump_mir: bool,
++        full_residuals: bool,
+     ) -> CompiledModule<'a> {
+         // Build MIR for the module
+         let mut cx = Context::new(db, literals, module);
+@@ -175,7 +176,7 @@ impl<'a> CompiledModule<'a> {
+         debug_assert!(cx.func.validate());
+ 
+         // Add extra stuff needed for evaluating the DAE system
+-        let topology = Topology::new(&mut cx);
++        let topology = Topology::new(&mut cx, full_residuals);
+         debug_assert!(cx.func.validate());
+         let mut dae_system = DaeSystem::new(&mut cx, topology);
+ 
+diff --git a/openvaf/sim_back/src/topology.rs b/openvaf/sim_back/src/topology.rs
+index 0133e19..29d20fc 100644
+--- a/openvaf/sim_back/src/topology.rs
++++ b/openvaf/sim_back/src/topology.rs
+@@ -158,7 +158,7 @@ pub(crate) struct Topology {
+ }
+ 
+ impl Topology {
+-    pub(crate) fn new(ctx: &mut Context) -> Self {
++    pub(crate) fn new(ctx: &mut Context, full_residuals: bool) -> Self {
+         let mut branches = TiMap::with_capacity(128);
+         let mut contributes = AHashMap::with_capacity(128);
+         let mut implicit_equations: TiVec<_, _> = ctx
+@@ -309,7 +309,10 @@ impl Topology {
+         drop(postdom_frontiers);
+         builder.builid_analog_operators(operators, &mut ctx.intern);
+         simplify_cfg_no_phi_merge(builder.func, builder.cfg);
+-        builder.prune_small_signal();
++        // Full point evaluation must retain these expressions before differentiation.
++        if !full_residuals {
++            builder.prune_small_signal();
++        }
+         topology.contributes = AHashMap::new();
+         topology
+     }
+diff --git a/openvaf/sim_back/src/topology/test.rs b/openvaf/sim_back/src/topology/test.rs
+index 4b63010..bdd5949 100644
+--- a/openvaf/sim_back/src/topology/test.rs
++++ b/openvaf/sim_back/src/topology/test.rs
+@@ -10,6 +10,10 @@ use crate::context::{Context, OptimiziationStage};
+ use crate::topology::Topology;
+ 
+ fn compile(src: &str) -> (Function, Topology, String) {
++    compile_with_profile(src, false)
++}
++
++fn compile_with_profile(src: &str, full_residuals: bool) -> (Function, Topology, String) {
+     let db = CompilationDB::new_virtual(src).unwrap();
+     let module = crate::collect_modules(&db, false, &mut ConsoleSink::new(&db)).unwrap().remove(0);
+     let mut literals = Rodeo::new();
+@@ -17,7 +21,7 @@ fn compile(src: &str) -> (Function, Topology, String) {
+     context.compute_outputs(true);
+     context.compute_cfg();
+     context.optimize(OptimiziationStage::Initial);
+-    let topology = Topology::new(&mut context);
++    let topology = Topology::new(&mut context, full_residuals);
+     assert!(context.func.validate());
+     (context.func, topology, module.module.name(&db))
+ }
+@@ -257,3 +261,32 @@ fn constant_offset_not_small_signal() {
+         topology.small_signal_vals
+     );
+ }
++
++#[test]
++fn full_residuals_preserve_internal_small_signal_contributions() {
++    let src = indoc! {r#"
++        `include "disciplines.vams"
++        module full_residuals(inout p, inout n);
++            electrical p, n, aux;
++            analog begin
++                I(aux) <+ V(aux) + white_noise(1.0);
++                I(aux) <+ ddt((2e-9 + 0.3e-9*V(p,n))*V(aux));
++                I(p,n) <+ (0.1 + 0.2*V(p,n))*V(aux) + ddt(3e-9*V(aux));
++            end
++        endmodule
++    "#};
++    let (_, specialized, _) = compile_with_profile(src, false);
++    assert!(!specialized.small_signal_vals.is_empty());
++    assert!(specialized
++        .branches()
++        .any(|(_, (_, branch))| { branch.current_src.resist_small_signal != mir::F_ZERO }));
++    let (_, full, _) = compile_with_profile(src, true);
++    assert!(full.small_signal_vals.is_empty());
++    assert!(full.branches().all(|(_, (_, branch))| {
++        branch.current_src.resist_small_signal == mir::F_ZERO
++            && branch.current_src.react_small_signal == mir::F_ZERO
++    }));
++    assert!(full.branches().any(|(_, (_, branch))| {
++        branch.current_src.resist != mir::F_ZERO && branch.current_src.react != mir::F_ZERO
++    }));
++}

@@ -5,6 +5,7 @@
 Parent: [LSI](../DESIGN.md). This Swift package exposes a Verilog-A frontend and
 an explicit optional external OpenVAF/OSDI compilation workflow. It does not
 establish CoreSpice native device-model execution or numerical qualification.
+Child: [Full-residual compiler profile](Tools/OpenVAFCompilerProfile/DESIGN.md).
 
 ## Responsibilities and Boundaries
 
@@ -25,6 +26,7 @@ a compiler.
 | [SignoffToolSupport](../SignoffToolSupport/DESIGN.md) | depends on | Bounded process execution | Timeout/cancellation must clean up processes |
 | [CircuiteFoundation FileSystem](../CircuiteFoundation/Sources/CircuiteFoundationFileSystem/DESIGN.md) | depends on | ArtifactReferencing and local content references | Output/log binding requires the qualified macOS or Linux host implementation; portable Core carries identity only |
 | [ToolQualification](../ToolQualification/DESIGN.md) | coordinates with | Raw qualification observations | Compilation success cannot qualify a model |
+| [Compiler profile](Tools/OpenVAFCompilerProfile/DESIGN.md) | child | Pinned source, opt-in full residual generation and reproducible patch | Default upstream generation and OSDI ABI remain unchanged |
 
 ## Architecture
 
@@ -39,6 +41,10 @@ Source, include dependencies, selected implementation and generated artifact
 identity must agree. Unsupported semantics or unavailable compilation capability
 must remain explicit failures. A compiled artifact does not prove native device
 evaluation, derivative correctness or corner/analysis coverage.
+Source-faithful point evaluation of auxiliary small-signal coordinates uses the
+explicit full-residual compiler profile. Its opt-in generation setting is passed
+through the existing compiler-argument contract and bound to the output artifact;
+the profile does not change the consumer ABI or run a compiler during simulation.
 
 ## Failure, Concurrency, and Constraints
 
@@ -48,8 +54,9 @@ Process/device algorithm resource limits need implementation-specific measuremen
 
 ## Verification and Change Impact
 
-Frontend and compilation checks belong to this package; native operating-region,
-derivative and DC/AC/transient checks belong to CoreSpice. A changed model source
+Frontend and compilation checks belong to this package. Native point-evaluation
+and derivative transport checks belong to swift-osdi; circuit operating-point and
+DC/AC/transient checks belong to CoreSpice. A changed model source
 or compiler invalidates dependent compilation/numerical evidence. External
 compiler tests do not close the native simulation item in the system task graph.
 

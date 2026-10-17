@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "upstream": {
+    "repository": "https://github.com/OpenVAF/OpenVAF-Reloaded.git",
+    "commit": "fdf2522b70f42793f64b1c72f0195c96dea0cc19"
+  },
+  "patch": {
+    "path": "full-residuals.patch",
+    "sha256": "659b57c48707483af22ea10d6e96503149dda7dca061edf3250df8267c7d9685"
+  },
+  "profile": {
+    "argument": "--full-residuals",
+    "defaultEnabled": false,
+    "osdiMajor": 0,
+    "osdiMinor": 4
+  },
+  "build": {
+    "package": "openvaf-driver",
+    "binary": "openvaf-r",
+    "llvmFeature": "llvm22",
+    "mode": "release"
+  },
+  "regression": {
+    "package": "sim_back",
+    "testFilter": "topology::test::full_residuals_preserve_internal_small_signal_contributions",
+    "cliSmokeArgument": "--full-residuals"
+  }
+}
