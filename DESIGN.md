@@ -9,16 +9,19 @@ establish CoreSpice native device-model execution or numerical qualification.
 ## Responsibilities and Boundaries
 
 The package owns frontend/compilation contracts and retained compilation
-diagnostics. Numerical device evaluation belongs to CoreSpice; process trust
-belongs to ToolQualification. External compilation is an identified dependency,
-not a substitute for standalone native simulation.
+diagnostics. The independent [OSDI connection](../swift-osdi/DESIGN.md) consumes
+compiled native models; CoreSpice owns circuit equations and analyses. Process
+trust belongs to ToolQualification. External compilation is an identified local
+preparation step; ordinary simulation consumes an existing artifact without starting
+a compiler.
 
 ## Related Designs
 
 | Design | Relationship | Contract used | Caution |
 |---|---|---|---|
 | [LSI](../DESIGN.md) | parent | Model-source and implementation identity | Parsed source is not executable model proof |
-| [CoreSpice](../CoreSpice/DESIGN.md) | coordinates with | Device execution boundary | Model derivatives/analyses need native evidence |
+| [CoreSpice](../CoreSpice/DESIGN.md) | coordinates with | Circuit equations and analyses | OSDI connection does not qualify circuit solving |
+| [swift-osdi](../swift-osdi/DESIGN.md) | used by | Exact compiled artifact identity | Consumer does not depend on compiler workflow |
 | [SignoffToolSupport](../SignoffToolSupport/DESIGN.md) | depends on | Bounded process execution | Timeout/cancellation must clean up processes |
 | [CircuiteFoundation FileSystem](../CircuiteFoundation/Sources/CircuiteFoundationFileSystem/DESIGN.md) | depends on | ArtifactReferencing and local content references | Output/log binding requires the qualified macOS or Linux host implementation; portable Core carries identity only |
 | [ToolQualification](../ToolQualification/DESIGN.md) | coordinates with | Raw qualification observations | Compilation success cannot qualify a model |
