@@ -2,7 +2,7 @@
 
 ## Purpose and Scope
 
-Parent: [LSI](../DESIGN.md). This Swift package exposes a Verilog-A frontend and
+Parent: [LSI](../../DESIGN.md). This Swift package exposes a Verilog-A frontend and
 an explicit optional external OpenVAF/OSDI compilation workflow. It does not
 establish CoreSpice native device-model execution or numerical qualification.
 Child: [Full-residual compiler profile](Tools/OpenVAFCompilerProfile/DESIGN.md).
@@ -20,8 +20,8 @@ a compiler.
 
 | Design | Relationship | Contract used | Caution |
 |---|---|---|---|
-| [LSI](../DESIGN.md) | parent | Model-source and implementation identity | Parsed source is not executable model proof |
-| [CoreSpice](../CoreSpice/DESIGN.md) | coordinates with | Circuit equations and analyses | OSDI connection does not qualify circuit solving |
+| [LSI](../../DESIGN.md) | parent | Model-source and implementation identity | Parsed source is not executable model proof |
+| [CoreSpice](../../Products/CoreSpice/DESIGN.md) | coordinates with | Circuit equations and analyses | OSDI connection does not qualify circuit solving |
 | [swift-osdi](../swift-osdi/DESIGN.md) | used by | Exact compiled artifact identity | Consumer does not depend on compiler workflow |
 | [SignoffToolSupport](../SignoffToolSupport/DESIGN.md) | depends on | Bounded process execution | Timeout/cancellation must clean up processes |
 | [CircuiteFoundation FileSystem](../CircuiteFoundation/Sources/CircuiteFoundationFileSystem/DESIGN.md) | depends on | ArtifactReferencing and local content references | Output/log binding requires the qualified macOS or Linux host implementation; portable Core carries identity only |
