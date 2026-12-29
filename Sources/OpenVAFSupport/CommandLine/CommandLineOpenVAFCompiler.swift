@@ -1448,11 +1448,7 @@ public struct CommandLineOpenVAFCompiler: OpenVAFCompiler {
                     severity: .error,
                     summary: diagnosticSummary,
                     detail: exitCode.map { "Exit code: \($0)." },
-                    artifactID: artifactBindings.first { $0.descriptor.kind == .log }?.id,
-                    suggestedActions: [SuggestedAction(
-                        code: "inspect_openvaf_log",
-                        summary: "Inspect the retained OpenVAF stdout and stderr artifacts."
-                    )]
+                    artifactID: artifactBindings.first { $0.descriptor.kind == .log }?.id
                 )],
                 provenance: try executionProvenance(
                     command: command,

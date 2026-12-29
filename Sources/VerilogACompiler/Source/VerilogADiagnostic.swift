@@ -36,13 +36,7 @@ public struct VerilogADiagnostic: Sendable, Equatable {
             severity: severity.designSeverity,
             summary: message,
             detail: "Source: \(source); UTF-8 byte range: [\(range.lowerBound), \(range.upperBound)).",
-            artifactID: artifactID,
-            suggestedActions: [
-                SuggestedAction(
-                    code: "inspect_verilog_a_source",
-                    summary: "Inspect the reported Verilog-A source range."
-                ),
-            ]
+            artifactID: artifactID
         )
     }
 }
