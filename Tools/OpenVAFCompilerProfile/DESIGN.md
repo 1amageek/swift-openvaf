@@ -11,7 +11,8 @@ OpenVAF-Reloaded commit `fdf2522b70f42793f64b1c72f0195c96dea0cc19`.
 The opt-in `--full-residuals` compiler flag preserves ordinary deterministic
 residual and charge expressions for every generated coordinate before automatic
 differentiation. It changes no model source, equations, OSDI 0.4 ABI, native
-consumer, solver or standard compiler default. This directory retains the patch
+consumer, solver or default selection of the flags. One upstream metadata defect is
+corrected for every compilation, as the contracts below state. This directory retains the patch
 and source identity, not a vendored compiler or a Swift package dependency.
 
 ## Related Designs
@@ -49,6 +50,16 @@ that dimension in Jacobians while ordinary residual storage omits it. Consequent
 the old compiler can export zero F with unit G at a nonzero auxiliary coordinate.
 The profile prevents that transformation instead of reconstructing F from G.
 
+The patch also corrects one upstream defect for every compilation, with or without the
+flags. `osdi/src/ndatable.rs` wrote `num_attr` of each nature one too large, so a nature
+showed the first attribute of the next entry, and the last range could pass the end of the
+table. OSDI 0.4 defines `num_attr` as the number of attributes of that nature. Upstream
+has the same correction since `d1d2caeb31b512c600d43b09ffefe86afa3d1c73`, together with
+OSDI 0.5, which this profile does not take over. The correction changes metadata only.
+
+The program header is pinned to the version with input kinds 13 to 15. This compiler emits
+kinds up to 12, whose meaning did not change, so its semantic profile stays the same.
+
 ## Runtime Flows
 
 Preparation verifies source revision and patch applicability before applying it.
@@ -74,6 +85,8 @@ selection. Actual compiled auxiliary RC behavior verifies nonzero residuals and
 bias-dependent derivatives; unchanged-source BSIM-BULK is compared through the
 independent OSDI observer and all active-coordinate finite differences. The default
 profile is also executed to demonstrate that its existing specialization remains.
+The nature regression compiles natures with known attributes and a discipline without any,
+and requires ranges that hold exactly their own entries and end with the table.
 Changing the pinned source or patch invalidates compiler/artifact and dependent
 numerical receipts; it does not authorize silent model changes or relaxed checks.
 

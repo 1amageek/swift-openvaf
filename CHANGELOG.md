@@ -4,6 +4,11 @@ All notable changes to this package will be documented in this file.
 
 ## Unreleased
 
+### Fixed
+
+- Correct the nature attribute counts that the pinned OpenVAF-Reloaded compiler writes. Each count was one too large.
+- Let the compiler profile build from a clean checkout again, with the current precision program header.
+
 ## 0.8.0 - 2026-06-04
 
 ### Added

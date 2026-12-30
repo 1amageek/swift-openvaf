@@ -26,7 +26,7 @@ a compiler.
 | [SignoffToolSupport](../SignoffToolSupport/DESIGN.md) | depends on | Bounded process execution | Timeout/cancellation must clean up processes |
 | [CircuiteFoundation FileSystem](../CircuiteFoundation/Sources/CircuiteFoundationFileSystem/DESIGN.md) | depends on | ArtifactReferencing and local content references | Output/log binding requires the qualified macOS or Linux host implementation; portable Core carries identity only |
 | [ToolQualification](../ToolQualification/DESIGN.md) | coordinates with | Raw qualification observations | Compilation success cannot qualify a model |
-| [Compiler profile](Tools/OpenVAFCompilerProfile/DESIGN.md) | child | Pinned source, opt-in full residual generation and reproducible patch | Default upstream generation and OSDI ABI remain unchanged |
+| [Compiler profile](Tools/OpenVAFCompilerProfile/DESIGN.md) | child | Pinned source, opt-in full residual generation and reproducible patch | Default generation differs from upstream only in the corrected nature attribute counts; the OSDI ABI remains unchanged |
 
 ## Architecture
 
